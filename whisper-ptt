@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Push-to-talk (Ctrl+Shift) floating waveform overlay + Whisper dictation."""
+
+import math
+import os
+import select
+import shutil
+import struct
+import subprocess
+import threading
+import wave
+
+import evdev
+from evdev import ecodes
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+
+MODEL_PATH = "/home/adityapokuri/whisper.cpp/models/ggml-base.en.bin"
+AUDIO_WAV = "/tmp/whisper-ptt.wav"
+SAMPLE_RATE = 16000
+BAR_COUNT = 16
+
+
+class WaveformPill(Gtk.Window):
+    """Top-left always-on-top floating pill with green dot and live waveform."""
+
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.POPUP)
+        self.set_app_paintable(True)
+        self.set_decorated(False)
+        self.set_keep_above(True)
+        self.set_accept_focus(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_default_size(190, 44)
+        self.move(24, 24)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None:
+            self.set_visual(visual)
+
+        self.bars = [0.15] * BAR_COUNT
+        self.connect("draw", self._on_draw)
+
+    def update_level(self, level: float) -> bool:
+        self.bars.pop(0)
+        self.bars.append(max(0.12, min(1.0, level)))
+        self.queue_draw()
+        return False
+
+    def _on_draw(self, _widget, cr):
+        w, h = self.get_size()
+        r = h / 2.0
+
+        # Clear background
+        cr.set_operator(0)  # CAIRO_OPERATOR_CLEAR
+        cr.paint()
+        cr.set_operator(2)  # CAIRO_OPERATOR_OVER
+
+        # Dark translucent pill
+        cr.new_sub_path()
+        cr.arc(w - r, r, r, -math.pi / 2, math.pi / 2)
+        cr.arc(r, r, r, math.pi / 2, 3 * math.pi / 2)
+        cr.close_path()
+        cr.set_source_rgba(0.08, 0.08, 0.10, 0.90)
+        cr.fill()
+
+        # Green dot on the left
+        cr.arc(22, h / 2.0, 5.5, 0, 2 * math.pi)
+        cr.set_source_rgba(0.13, 0.77, 0.37, 1.0)
+        cr.fill()
+
+        # Waveform bars
+        start_x = 40
+        bar_w = 4
+        gap = 4.5
+        max_bar_h = h - 16
+        cr.set_source_rgba(0.95, 0.95, 0.98, 0.92)
+        for i, val in enumerate(self.bars):
+            bh = max(4.0, val * max_bar_h)
+            x = start_x + i * (bar_w + gap)
+            y = (h - bh) / 2.0
+            cr.rectangle(x, y, bar_w, bh)
+            cr.fill()
+
+
+class PushToTalkApp:
+    def __init__(self):
+        self.pill = WaveformPill()
+        self.recording = False
+        self.rec_proc = None
+        self.pcm_chunks = []
+        self.lock = threading.Lock()
+
+    def start_recording(self):
+        with self.lock:
+            if self.recording:
+                return
+            self.recording = True
+            self.pcm_chunks = []
+
+        GLib.idle_add(self.pill.show_all)
+        threading.Thread(target=self._record_loop, daemon=True).start()
+
+    def _record_loop(self):
+        self.rec_proc = subprocess.Popen(
+            [
+                "parecord",
+                "--raw",
+                f"--rate={SAMPLE_RATE}",
+                "--channels=1",
+                "--format=s16le",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        chunk_bytes = 1024  # 512 samples (~32ms)
+        while self.recording and self.rec_proc.poll() is None:
+            data = self.rec_proc.stdout.read(chunk_bytes)
+            if not data:
+                break
+            self.pcm_chunks.append(data)
+            samples = struct.unpack(f"<{len(data) // 2}h", data)
+            rms = math.sqrt(sum(s * s for s in samples) / max(1, len(samples)))
+            level = min(1.0, rms / 4000.0)
+            GLib.idle_add(self.pill.update_level, level)
+
+    def stop_and_transcribe(self):
+        with self.lock:
+            if not self.recording:
+                return
+            self.recording = False
+
+        GLib.idle_add(self.pill.hide)
+
+        if self.rec_proc and self.rec_proc.poll() is None:
+            self.rec_proc.terminate()
+            self.rec_proc.wait(timeout=2)
+
+        pcm_data = b"".join(self.pcm_chunks)
+        if len(pcm_data) < SAMPLE_RATE * 2 * 0.25:
+            return  # Ignore accidental <0.25s taps
+
+        with wave.open(AUDIO_WAV, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(SAMPLE_RATE)
+            wf.writeframes(pcm_data)
+
+        res = subprocess.run(
+            ["whisper-cli", "-m", MODEL_PATH, "-f", AUDIO_WAV, "-nt", "-np"],
+            capture_output=True,
+            text=True,
+        )
+        text = " ".join(res.stdout.strip().split())
+        if not text:
+            return
+
+        subprocess.run(["wl-copy"], input=text, text=True)
+        if shutil.which("ydotool"):
+            # Simulate Ctrl+V (29=LCtrl, 47=V)
+            subprocess.run(
+                ["ydotool", "key", "29:1", "47:1", "47:0", "29:0"],
+                stderr=subprocess.DEVNULL,
+            )
+
+    def watch_keys(self):
+        devices = [evdev.InputDevice(p) for p in evdev.list_devices()]
+        keyboards = [
+            d for d in devices if ecodes.EV_KEY in d.capabilities()
+        ]
+        if not keyboards:
+            print("No readable input devices. Add user to 'input' group.", flush=True)
+            return
+
+        ctrl_down = False
+        shift_down = False
+        fd_map = {d.fd: d for d in keyboards}
+
+        while True:
+            r, _, _ = select.select(fd_map.keys(), [], [])
+            for fd in r:
+                for event in fd_map[fd].read():
+                    if event.type != ecodes.EV_KEY:
+                        continue
+                    if event.code in (ecodes.KEY_LEFTCTRL, ecodes.KEY_RIGHTCTRL):
+                        ctrl_down = event.value != 0
+                    elif event.code in (ecodes.KEY_LEFTSHIFT, ecodes.KEY_RIGHTSHIFT):
+                        shift_down = event.value != 0
+
+                    if ctrl_down and shift_down and not self.recording:
+                        self.start_recording()
+                    elif (not ctrl_down or not shift_down) and self.recording:
+                        threading.Thread(
+                            target=self.stop_and_transcribe, daemon=True
+                        ).start()
+
+
+if __name__ == "__main__":
+    app = PushToTalkApp()
+    threading.Thread(target=app.watch_keys, daemon=True).start()
+    Gtk.main()
