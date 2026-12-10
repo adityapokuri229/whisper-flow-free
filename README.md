@@ -8,7 +8,7 @@ Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green
 
 ## Features
 - **Groq `whisper-large-v3-turbo`**: Sub-second cloud transcription with automatic punctuation and capitalization (free daily tier: ~8 hrs/day, 2,000 req/day, no credit card).
-- **Optional LLM Cleanup (`llama-3.1-8b-instant`)**: Automatically removes filler words (*"um"*, *"uh"*), applies self-corrections (*"at 3 actually 4"* → *"at 4"*), and formats text cleanly (free tier: 14,400 req/day, 500K tokens/day).
+- **Optional LLM Cleanup (`llama-3.1-8b-instant`)**: Automatically removes filler words (*"um"*, *"uh"*) and cleans up punctuation and formatting (free tier: 14,400 req/day, 500K tokens/day).
 - **Push-to-Talk (`Ctrl + Shift`)**: Hold to record, release to transcribe & auto-type via `ydotool` (no clipboard delay).
 - **Minimal Top-Left Waveform Pill**: Always-on-top GTK3/Cairo overlay with a green indicator dot and 60 FPS symmetric middle-out waveform.
 - **Silence Gate**: Filters out silent presses and mic-open pops to prevent hallucinations.
