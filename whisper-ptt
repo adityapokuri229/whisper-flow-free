@@ -289,7 +289,7 @@ class PushToTalkApp:
         ):
             return
 
-        if groq_key:
+        if groq_key and CFG.get("use_llm_cleanup", False):
             try:
                 chat_body = json.dumps(
                     {
