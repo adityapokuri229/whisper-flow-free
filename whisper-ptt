@@ -281,6 +281,49 @@ class PushToTalkApp:
         if not text or not any(c.isalnum() for c in text):
             return
 
+        if groq_key:
+            try:
+                chat_body = json.dumps(
+                    {
+                        "model": "llama-3.1-8b-instant",
+                        "temperature": 0,
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": (
+                                    "Clean up this voice dictation: remove filler words (um, uh), "
+                                    "apply self-corrections (e.g. 'at 3 actually 4' -> 'at 4'), "
+                                    "fix punctuation and formatting, and output ONLY the cleaned text "
+                                    "with no extra commentary."
+                                ),
+                            },
+                            {"role": "user", "content": text},
+                        ],
+                    }
+                ).encode("utf-8")
+                chat_req = urllib.request.Request(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    data=chat_body,
+                    headers={
+                        "Authorization": f"Bearer {groq_key}",
+                        "Content-Type": "application/json",
+                        "User-Agent": "curl/8.0",
+                    },
+                    method="POST",
+                )
+                with urllib.request.urlopen(chat_req, timeout=8) as resp:
+                    chat_data = json.loads(resp.read().decode("utf-8"))
+                cleaned = (
+                    chat_data.get("choices", [{}])[0]
+                    .get("message", {})
+                    .get("content", "")
+                    .strip()
+                )
+                if cleaned:
+                    text = cleaned
+            except Exception:
+                pass
+
         if shutil.which("ydotool"):
             subprocess.run(
                 ["ydotool", "type", "--key-delay", "0", "--key-hold", "0", "--", text],
