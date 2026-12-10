@@ -94,7 +94,8 @@ class WaveformPill(Gtk.Window):
 
     def update_level(self, level: float) -> bool:
         target = max(0.12, min(1.0, level))
-        self.smooth_level = self.smooth_level * 0.72 + target * 0.28
+        target = min(target, self.smooth_level + 0.25)
+        self.smooth_level = self.smooth_level * 0.75 + target * 0.25
         self.tick += 1
         if self.tick % 3 == 0:
             mid = len(self.target_bars) // 2
@@ -182,10 +183,10 @@ class PushToTalkApp:
             data = self.rec_proc.stdout.read(chunk_bytes)
             if not data:
                 break
-            self.pcm_chunks.append(data)
             chunk_idx += 1
-            if chunk_idx <= 8:
+            if chunk_idx <= 12:
                 continue  # Ignore initial mic-open pop
+            self.pcm_chunks.append(data)
             samples = struct.unpack(f"<{len(data) // 2}h", data)
             rms = math.sqrt(sum(s * s for s in samples) / max(1, len(samples)))
             level = min(1.0, rms / 1500.0)
