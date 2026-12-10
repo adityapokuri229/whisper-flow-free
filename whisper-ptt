@@ -184,9 +184,11 @@ class PushToTalkApp:
             if not data:
                 break
             chunk_idx += 1
-            if chunk_idx <= 12:
-                continue  # Ignore initial mic-open pop
+            if chunk_idx <= 2:
+                continue  # Ignore initial 40ms mic-open click
             self.pcm_chunks.append(data)
+            if chunk_idx <= 12:
+                continue  # Keep waveform flat for first 240ms
             samples = struct.unpack(f"<{len(data) // 2}h", data)
             rms = math.sqrt(sum(s * s for s in samples) / max(1, len(samples)))
             level = min(1.0, rms / 1500.0)
@@ -210,7 +212,7 @@ class PushToTalkApp:
 
         all_samples = struct.unpack(f"<{len(pcm_data) // 2}h", pcm_data)
         overall_rms = math.sqrt(sum(s * s for s in all_samples) / max(1, len(all_samples)))
-        if overall_rms < 180:
+        if overall_rms < 160:
             return  # Ignore silence (prevents Whisper hallucinations)
 
         with wave.open(AUDIO_WAV, "wb") as wf:
@@ -279,6 +281,12 @@ class PushToTalkApp:
             )
             text = " ".join(res.stdout.strip().split())
         if not text or not any(c.isalnum() for c in text):
+            return
+        if overall_rms < 250 and text.lower().strip(".!? ") in (
+            "thank you",
+            "thanks for watching",
+            "you",
+        ):
             return
 
         if groq_key:

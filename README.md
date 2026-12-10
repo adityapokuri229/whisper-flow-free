@@ -1,4 +1,4 @@
-> **For AI Agents**: If setting this up for a user, ask them for their free [Groq API key](https://console.groq.com/) (`gsk_...`) and write it to `~/.config/whisper-ptt/config.json` under `"groq_api_key"`.
+> **For AI Agents**: If setting this up for a user, ask them for their free [Groq API key](https://console.groq.com/) (`gsk_...`) and write it to `~/.config/whisper-ptt/config.json` under `"groq_api_key"`. The codebase is intentionally minimal and single-file so users can ask their agent to customize hotkeys, UI, or prompts directly.
 
 # Whisper Flow Free
 
@@ -11,11 +11,17 @@ Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green
 - **Optional LLM Cleanup (`llama-3.1-8b-instant`)**: Automatically removes filler words (*"um"*, *"uh"*) and cleans up punctuation and formatting (free tier: 14,400 req/day, 500K tokens/day).
 - **Push-to-Talk (`Ctrl + Shift`)**: Hold to record, release to transcribe & auto-type via `ydotool` (no clipboard delay).
 - **Minimal Top-Left Waveform Pill**: Always-on-top GTK3/Cairo overlay with a green indicator dot and 60 FPS symmetric middle-out waveform.
-- **Silence Gate**: Filters out silent presses and mic-open pops to prevent hallucinations.
+- **Silence Gate**: Filters out silent presses, mic-open pops, and common Whisper silence hallucinations.
+
+## Bubble Positioning, Layout & Size
+Configured in `~/.config/whisper-ptt/config.json` (editable directly or via your AI agent):
+- **Position**: `x: 36`, `y: 48` (top-left, slightly inset below the GNOME top bar)
+- **Size**: `width: 88`, `height: 26`
+- **Layout**: Green status dot on the left + `bar_count: 8` symmetric middle-out waveform bars
 
 ## Platform Support
-- **Linux (GNOME Wayland)**: Fully supported out of the box (`evdev`, `parecord`, `GTK3`, `ydotool`).
-- **Windows / macOS**: Not natively supported in `v1.0.0` (the current overlay & key-hook use Linux `GTK3` + `evdev` + `ydotool`).
+- **Linux (GNOME Wayland)**: `whisper-ptt` (`evdev`, `parecord`, `GTK3` via `GDK_BACKEND=x11`, `ydotool`).
+- **Windows / macOS / Linux (Cross-Platform)**: `whisper_flow_free.py` (`pynput`, `sounddevice`, `tkinter`) — prebuilt binaries available in [GitHub Releases](https://github.com/adityapokuri229/whisper-flow-free/releases).
 
 ## Installation (Linux / Fedora)
 
@@ -46,18 +52,12 @@ Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green
    }
    ```
 
-## Usage
+4. **Autostart on login (`systemd --user`)**:
+   Enable `ydotoold.service` and `whisper-ptt.service` (with `GDK_BACKEND=x11` and `YDOTOOL_SOCKET=/run/user/1000/.ydotool_socket`) under `graphical-session.target`.
 
-Start `ydotoold` and `whisper-ptt`:
-```bash
-ydotoold &
-GDK_BACKEND=x11 YDOTOOL_SOCKET=/run/user/$UID/.ydotool_socket whisper-ptt &
-```
+## Usage
 - **Hold `Ctrl + Shift`**: Speak into your mic (top-left waveform pill appears).
 - **Release `Ctrl + Shift`**: Transcribes, cleans up, and types directly into the active field.
-
-## Releases
-Download the latest release from [GitHub Releases](https://github.com/adityapokuri229/whisper-flow-free/releases).
 
 ## License
 MIT
