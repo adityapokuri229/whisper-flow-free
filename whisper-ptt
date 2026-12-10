@@ -212,7 +212,7 @@ class PushToTalkApp:
 
         all_samples = struct.unpack(f"<{len(pcm_data) // 2}h", pcm_data)
         overall_rms = math.sqrt(sum(s * s for s in all_samples) / max(1, len(all_samples)))
-        if overall_rms < 160:
+        if overall_rms < 220:
             return  # Ignore silence (prevents Whisper hallucinations)
 
         with wave.open(AUDIO_WAV, "wb") as wf:
@@ -282,8 +282,9 @@ class PushToTalkApp:
             text = " ".join(res.stdout.strip().split())
         if not text or not any(c.isalnum() for c in text):
             return
-        if overall_rms < 250 and text.lower().strip(".!? ") in (
+        if overall_rms < 450 and text.lower().strip(".!? ") in (
             "thank you",
+            "thank you very much",
             "thanks for watching",
             "you",
         ):
@@ -348,7 +349,7 @@ class PushToTalkApp:
             return
 
         ctrl_down = False
-        shift_down = False
+        alt_down = False
         fd_map = {d.fd: d for d in keyboards}
 
         while True:
@@ -359,12 +360,12 @@ class PushToTalkApp:
                         continue
                     if event.code in (ecodes.KEY_LEFTCTRL, ecodes.KEY_RIGHTCTRL):
                         ctrl_down = event.value != 0
-                    elif event.code in (ecodes.KEY_LEFTSHIFT, ecodes.KEY_RIGHTSHIFT):
-                        shift_down = event.value != 0
+                    elif event.code in (ecodes.KEY_LEFTALT, ecodes.KEY_RIGHTALT):
+                        alt_down = event.value != 0
 
-                    if ctrl_down and shift_down and not self.recording:
+                    if ctrl_down and alt_down and not self.recording:
                         self.start_recording()
-                    elif (not ctrl_down or not shift_down) and self.recording:
+                    elif (not ctrl_down or not alt_down) and self.recording:
                         threading.Thread(
                             target=self.stop_and_transcribe, daemon=True
                         ).start()

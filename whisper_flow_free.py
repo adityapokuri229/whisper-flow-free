@@ -183,7 +183,7 @@ class WhisperFlowApp:
         overall_rms = math.sqrt(
             sum(s * s for s in all_samples) / max(1, len(all_samples))
         )
-        if overall_rms < 180:
+        if overall_rms < 220:
             return
 
         with wave.open(AUDIO_WAV, "wb") as wf:
@@ -228,6 +228,13 @@ class WhisperFlowApp:
             text = resp.read().decode("utf-8").strip()
 
         if not text or not any(c.isalnum() for c in text):
+            return
+        if overall_rms < 450 and text.lower().strip(".!? ") in (
+            "thank you",
+            "thank you very much",
+            "thanks for watching",
+            "you",
+        ):
             return
 
         try:
@@ -276,16 +283,16 @@ class WhisperFlowApp:
     def start_hotkey_listener(self):
         pressed = set()
         ctrl_keys = {keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r}
-        shift_keys = {keyboard.Key.shift, keyboard.Key.shift_l, keyboard.Key.shift_r}
+        alt_keys = {keyboard.Key.alt, keyboard.Key.alt_l, keyboard.Key.alt_r}
 
         def on_press(key):
             pressed.add(key)
-            if (pressed & ctrl_keys) and (pressed & shift_keys) and not self.recording:
+            if (pressed & ctrl_keys) and (pressed & alt_keys) and not self.recording:
                 self.start_recording()
 
         def on_release(key):
             pressed.discard(key)
-            if self.recording and not ((pressed & ctrl_keys) and (pressed & shift_keys)):
+            if self.recording and not ((pressed & ctrl_keys) and (pressed & alt_keys)):
                 threading.Thread(target=self.stop_and_transcribe, daemon=True).start()
 
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)

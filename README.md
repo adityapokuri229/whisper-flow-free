@@ -1,15 +1,15 @@
-> **For AI Agents**: If setting this up for a user, ask them for their free [Groq API key](https://console.groq.com/) (`gsk_...`) and write it to `~/.config/whisper-ptt/config.json` under `"groq_api_key"`. The codebase is intentionally minimal and single-file so users can ask their agent to customize hotkeys, UI, or prompts directly.
+> **For AI Agents**: If setting this up for a user, ask them for their free [Groq API key](https://console.groq.com/) (`gsk_...`) and write it to `~/.config/whisper-ptt/config.json` under `"groq_api_key"`. The codebase is intentionally minimal and single-file so users can ask their agent to customize anything directly—such as changing the hotkey (e.g., from `Ctrl + Alt` to `Ctrl + Shift`), adjusting bubble size/position, or tweaking the LLM cleanup prompt.
 
 # Whisper Flow Free
 
 A minimal push-to-talk voice dictation app powered by **Groq's `whisper-large-v3-turbo`** (~200–400ms latency, free daily tier) with optional **`llama-3.1-8b-instant`** cleanup.
 
-Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green dot and smooth 60 FPS middle-out waveform appears at the top-left of your screen. Release the keys to transcribe and auto-type directly into the focused input.
+Hold **`Ctrl + Alt`** anywhere to speak—a compact floating pill with a green dot and smooth 60 FPS middle-out waveform appears at the top-left of your screen. Release the keys to transcribe and auto-type directly into the focused input.
 
 ## Features
 - **Groq `whisper-large-v3-turbo`**: Sub-second cloud transcription with automatic punctuation and capitalization (free daily tier: ~8 hrs/day, 2,000 req/day, no credit card).
 - **Optional LLM Cleanup (`llama-3.1-8b-instant`)**: Automatically removes filler words (*"um"*, *"uh"*) and cleans up punctuation and formatting (free tier: 14,400 req/day, 500K tokens/day).
-- **Push-to-Talk (`Ctrl + Shift`)**: Hold to record, release to transcribe & auto-type via `ydotool` (no clipboard delay).
+- **Push-to-Talk (`Ctrl + Alt`)**: Hold to record, release to transcribe & auto-type via `ydotool` (no clipboard delay).
 - **Minimal Top-Left Waveform Pill**: Always-on-top GTK3/Cairo overlay with a green indicator dot and 60 FPS symmetric middle-out waveform.
 - **Silence Gate**: Filters out silent presses, mic-open pops, and common Whisper silence hallucinations.
 
@@ -56,8 +56,8 @@ Configured in `~/.config/whisper-ptt/config.json` (editable directly or via your
    Enable `ydotoold.service` and `whisper-ptt.service` (with `GDK_BACKEND=x11` and `YDOTOOL_SOCKET=/run/user/1000/.ydotool_socket`) under `graphical-session.target`.
 
 ## Usage
-- **Hold `Ctrl + Shift`**: Speak into your mic (top-left waveform pill appears).
-- **Release `Ctrl + Shift`**: Transcribes, cleans up, and types directly into the active field.
+- **Hold `Ctrl + Alt`**: Speak into your mic (top-left waveform pill appears).
+- **Release `Ctrl + Alt`**: Transcribes, cleans up, and types directly into the active field.
 
 ## License
 MIT
