@@ -30,7 +30,7 @@ DEFAULT_CONFIG = {
     "model_path": "/home/adityapokuri/whisper.cpp/models/ggml-base.en.bin",
     "threads": 8,
     "groq_api_key": "",
-    "use_llm": false,
+    "use_llm": False,
     "llm_prompt": "",
     "deepgram_api_key": "",
 }

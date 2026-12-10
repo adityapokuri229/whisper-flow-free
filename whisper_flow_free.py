@@ -21,7 +21,7 @@ DEFAULT_CONFIG = {
     "height": 26,
     "bar_count": 8,
     "groq_api_key": "",
-    "use_llm": false,
+    "use_llm": False,
     "llm_prompt": "",
 }
 AUDIO_WAV = os.path.join(os.path.expanduser("~"), ".whisper_flow_tmp.wav")
