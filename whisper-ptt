@@ -30,6 +30,8 @@ DEFAULT_CONFIG = {
     "model_path": "/home/adityapokuri/whisper.cpp/models/ggml-base.en.bin",
     "threads": 8,
     "groq_api_key": "",
+    "use_llm": false,
+    "llm_prompt": "",
     "deepgram_api_key": "",
 }
 
@@ -212,7 +214,7 @@ class PushToTalkApp:
 
         all_samples = struct.unpack(f"<{len(pcm_data) // 2}h", pcm_data)
         overall_rms = math.sqrt(sum(s * s for s in all_samples) / max(1, len(all_samples)))
-        if overall_rms < 220:
+        if overall_rms < 300:
             return  # Ignore silence (prevents Whisper hallucinations)
 
         with wave.open(AUDIO_WAV, "wb") as wf:
@@ -282,7 +284,7 @@ class PushToTalkApp:
             text = " ".join(res.stdout.strip().split())
         if not text or not any(c.isalnum() for c in text):
             return
-        if overall_rms < 450 and text.lower().strip(".!? ") in (
+        if (overall_rms < 800 or len(pcm_data) < SAMPLE_RATE * 2 * 1.8) and text.lower().strip(".!? ") in (
             "thank you",
             "thank you very much",
             "thanks for watching",
@@ -290,22 +292,15 @@ class PushToTalkApp:
         ):
             return
 
-        if groq_key and CFG.get("use_llm_cleanup", False):
+        llm_prompt = CFG.get("llm_prompt", "").strip()
+        if groq_key and CFG.get("use_llm", False) and llm_prompt:
             try:
                 chat_body = json.dumps(
                     {
                         "model": "llama-3.1-8b-instant",
                         "temperature": 0,
                         "messages": [
-                            {
-                                "role": "system",
-                                "content": (
-                                    "Clean up this voice dictation: remove filler words (um, uh), "
-                                    "fix obvious phonetic mishearings in context (e.g. 'get up' -> 'GitHub'), "
-                                    "fix punctuation and formatting, and output ONLY the cleaned text "
-                                    "with no extra commentary."
-                                ),
-                            },
+                            {"role": "system", "content": llm_prompt},
                             {"role": "user", "content": text},
                         ],
                     }
@@ -349,7 +344,7 @@ class PushToTalkApp:
             return
 
         ctrl_down = False
-        alt_down = False
+        shift_down = False
         fd_map = {d.fd: d for d in keyboards}
 
         while True:
@@ -360,12 +355,12 @@ class PushToTalkApp:
                         continue
                     if event.code in (ecodes.KEY_LEFTCTRL, ecodes.KEY_RIGHTCTRL):
                         ctrl_down = event.value != 0
-                    elif event.code in (ecodes.KEY_LEFTALT, ecodes.KEY_RIGHTALT):
-                        alt_down = event.value != 0
+                    elif event.code in (ecodes.KEY_LEFTSHIFT, ecodes.KEY_RIGHTSHIFT):
+                        shift_down = event.value != 0
 
-                    if ctrl_down and alt_down and not self.recording:
+                    if ctrl_down and shift_down and not self.recording:
                         self.start_recording()
-                    elif (not ctrl_down or not alt_down) and self.recording:
+                    elif (not ctrl_down or not shift_down) and self.recording:
                         threading.Thread(
                             target=self.stop_and_transcribe, daemon=True
                         ).start()

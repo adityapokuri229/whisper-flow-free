@@ -21,6 +21,8 @@ DEFAULT_CONFIG = {
     "height": 26,
     "bar_count": 8,
     "groq_api_key": "",
+    "use_llm": false,
+    "llm_prompt": "",
 }
 AUDIO_WAV = os.path.join(os.path.expanduser("~"), ".whisper_flow_tmp.wav")
 SAMPLE_RATE = 16000
@@ -183,7 +185,7 @@ class WhisperFlowApp:
         overall_rms = math.sqrt(
             sum(s * s for s in all_samples) / max(1, len(all_samples))
         )
-        if overall_rms < 220:
+        if overall_rms < 300:
             return
 
         with wave.open(AUDIO_WAV, "wb") as wf:
@@ -229,7 +231,7 @@ class WhisperFlowApp:
 
         if not text or not any(c.isalnum() for c in text):
             return
-        if overall_rms < 450 and text.lower().strip(".!? ") in (
+        if (overall_rms < 800 or len(pcm_data) < SAMPLE_RATE * 2 * 1.8) and text.lower().strip(".!? ") in (
             "thank you",
             "thank you very much",
             "thanks for watching",
@@ -237,24 +239,19 @@ class WhisperFlowApp:
         ):
             return
 
-        try:
-            chat_body = json.dumps(
-                {
-                    "model": "llama-3.1-8b-instant",
-                    "temperature": 0,
-                    "messages": [
-                        {
-                            "role": "system",
-                            "content": (
-                                "Clean up this voice dictation: remove filler words (um, uh), "
-                                "fix punctuation and formatting, and output ONLY the cleaned text "
-                                "with no extra commentary."
-                            ),
-                        },
-                        {"role": "user", "content": text},
-                    ],
-                }
-            ).encode("utf-8")
+        llm_prompt = CFG.get("llm_prompt", "").strip()
+        if CFG.get("use_llm", False) and llm_prompt:
+            try:
+                chat_body = json.dumps(
+                    {
+                        "model": "llama-3.1-8b-instant",
+                        "temperature": 0,
+                        "messages": [
+                            {"role": "system", "content": llm_prompt},
+                            {"role": "user", "content": text},
+                        ],
+                    }
+                ).encode("utf-8")
             chat_req = urllib.request.Request(
                 "https://api.groq.com/openai/v1/chat/completions",
                 data=chat_body,
@@ -283,16 +280,16 @@ class WhisperFlowApp:
     def start_hotkey_listener(self):
         pressed = set()
         ctrl_keys = {keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r}
-        alt_keys = {keyboard.Key.alt, keyboard.Key.alt_l, keyboard.Key.alt_r}
+        shift_keys = {keyboard.Key.shift, keyboard.Key.shift_l, keyboard.Key.shift_r}
 
         def on_press(key):
             pressed.add(key)
-            if (pressed & ctrl_keys) and (pressed & alt_keys) and not self.recording:
+            if (pressed & ctrl_keys) and (pressed & shift_keys) and not self.recording:
                 self.start_recording()
 
         def on_release(key):
             pressed.discard(key)
-            if self.recording and not ((pressed & ctrl_keys) and (pressed & alt_keys)):
+            if self.recording and not ((pressed & ctrl_keys) and (pressed & shift_keys)):
                 threading.Thread(target=self.stop_and_transcribe, daemon=True).start()
 
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
