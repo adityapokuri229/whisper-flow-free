@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Push-to-talk (Ctrl+Shift) floating waveform overlay + Whisper dictation."""
 
+import json
 import math
 import os
 import select
@@ -8,6 +9,8 @@ import shutil
 import struct
 import subprocess
 import threading
+import time
+import urllib.request
 import wave
 
 import evdev
@@ -15,12 +18,37 @@ from evdev import ecodes
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import GLib, Gtk  # noqa: E402
 
-MODEL_PATH = "/home/adityapokuri/whisper.cpp/models/ggml-base.en.bin"
+CONFIG_PATH = os.path.expanduser("~/.config/whisper-ptt/config.json")
+DEFAULT_CONFIG = {
+    "x": 36,
+    "y": 48,
+    "width": 88,
+    "height": 26,
+    "bar_count": 8,
+    "model_path": "/home/adityapokuri/whisper.cpp/models/ggml-base.en.bin",
+    "threads": 8,
+    "groq_api_key": "",
+    "deepgram_api_key": "",
+}
+
+
+def load_config():
+    if os.path.exists(CONFIG_PATH):
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            return {**DEFAULT_CONFIG, **json.load(f)}
+    os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(DEFAULT_CONFIG, f, indent=2)
+    return dict(DEFAULT_CONFIG)
+
+
+CFG = load_config()
+MODEL_PATH = CFG["model_path"]
 AUDIO_WAV = "/tmp/whisper-ptt.wav"
 SAMPLE_RATE = 16000
-BAR_COUNT = 16
+BAR_COUNT = CFG["bar_count"]
 
 
 class WaveformPill(Gtk.Window):
@@ -34,21 +62,48 @@ class WaveformPill(Gtk.Window):
         self.set_accept_focus(False)
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
-        self.set_default_size(190, 44)
-        self.move(24, 24)
+        self.set_default_size(CFG["width"], CFG["height"])
+        self.move(CFG["x"], CFG["y"])
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
         if visual is not None:
             self.set_visual(visual)
 
-        self.bars = [0.15] * BAR_COUNT
+        self.target_bars = [0.15] * BAR_COUNT
+        self.display_bars = [0.15] * BAR_COUNT
+        self.smooth_level = 0.15
+        self.tick = 0
         self.connect("draw", self._on_draw)
+        GLib.timeout_add(16, self._animate)
+
+    def reset(self) -> bool:
+        self.target_bars = [0.12] * BAR_COUNT
+        self.display_bars = [0.12] * BAR_COUNT
+        self.smooth_level = 0.12
+        self.tick = 0
+        self.queue_draw()
+        return False
+
+    def _animate(self) -> bool:
+        if self.get_visible():
+            for i in range(len(self.display_bars)):
+                self.display_bars[i] += (self.target_bars[i] - self.display_bars[i]) * 0.22
+            self.queue_draw()
+        return True
 
     def update_level(self, level: float) -> bool:
-        self.bars.pop(0)
-        self.bars.append(max(0.12, min(1.0, level)))
-        self.queue_draw()
+        target = max(0.12, min(1.0, level))
+        self.smooth_level = self.smooth_level * 0.72 + target * 0.28
+        self.tick += 1
+        if self.tick % 3 == 0:
+            mid = len(self.target_bars) // 2
+            for i in range(mid - 1):
+                self.target_bars[i] = self.target_bars[i + 1]
+            for i in range(len(self.target_bars) - 1, mid, -1):
+                self.target_bars[i] = self.target_bars[i - 1]
+            self.target_bars[mid - 1] = self.smooth_level
+            self.target_bars[mid] = self.smooth_level
         return False
 
     def _on_draw(self, _widget, cr):
@@ -68,19 +123,21 @@ class WaveformPill(Gtk.Window):
         cr.set_source_rgba(0.08, 0.08, 0.10, 0.90)
         cr.fill()
 
-        # Green dot on the left
-        cr.arc(22, h / 2.0, 5.5, 0, 2 * math.pi)
+        # Small green dot on the left
+        cr.arc(13, h / 2.0, 3.5, 0, 2 * math.pi)
         cr.set_source_rgba(0.13, 0.77, 0.37, 1.0)
         cr.fill()
 
-        # Waveform bars
-        start_x = 40
-        bar_w = 4
+        # Minimal middle-spread waveform bars
+        start_x = 24
+        bar_w = 2.5
         gap = 4.5
-        max_bar_h = h - 16
+        max_bar_h = h - 8
+        mid = (BAR_COUNT - 1) / 2.0
         cr.set_source_rgba(0.95, 0.95, 0.98, 0.92)
-        for i, val in enumerate(self.bars):
-            bh = max(4.0, val * max_bar_h)
+        for i, val in enumerate(self.display_bars):
+            weight = 1.0 - 0.55 * (abs(i - mid) / (mid + 0.5))
+            bh = max(3.0, val * max_bar_h * weight)
             x = start_x + i * (bar_w + gap)
             y = (h - bh) / 2.0
             cr.rectangle(x, y, bar_w, bh)
@@ -102,6 +159,7 @@ class PushToTalkApp:
             self.recording = True
             self.pcm_chunks = []
 
+        GLib.idle_add(self.pill.reset)
         GLib.idle_add(self.pill.show_all)
         threading.Thread(target=self._record_loop, daemon=True).start()
 
@@ -113,19 +171,24 @@ class PushToTalkApp:
                 f"--rate={SAMPLE_RATE}",
                 "--channels=1",
                 "--format=s16le",
+                "--latency-msec=20",
             ],
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
         )
-        chunk_bytes = 1024  # 512 samples (~32ms)
+        chunk_bytes = 640  # 320 samples (20ms)
+        chunk_idx = 0
         while self.recording and self.rec_proc.poll() is None:
             data = self.rec_proc.stdout.read(chunk_bytes)
             if not data:
                 break
             self.pcm_chunks.append(data)
+            chunk_idx += 1
+            if chunk_idx <= 8:
+                continue  # Ignore initial mic-open pop
             samples = struct.unpack(f"<{len(data) // 2}h", data)
             rms = math.sqrt(sum(s * s for s in samples) / max(1, len(samples)))
-            level = min(1.0, rms / 4000.0)
+            level = min(1.0, rms / 1500.0)
             GLib.idle_add(self.pill.update_level, level)
 
     def stop_and_transcribe(self):
@@ -144,26 +207,82 @@ class PushToTalkApp:
         if len(pcm_data) < SAMPLE_RATE * 2 * 0.25:
             return  # Ignore accidental <0.25s taps
 
+        all_samples = struct.unpack(f"<{len(pcm_data) // 2}h", pcm_data)
+        overall_rms = math.sqrt(sum(s * s for s in all_samples) / max(1, len(all_samples)))
+        if overall_rms < 180:
+            return  # Ignore silence (prevents Whisper hallucinations)
+
         with wave.open(AUDIO_WAV, "wb") as wf:
             wf.setnchannels(1)
             wf.setsampwidth(2)
             wf.setframerate(SAMPLE_RATE)
             wf.writeframes(pcm_data)
 
-        res = subprocess.run(
-            ["whisper-cli", "-m", MODEL_PATH, "-f", AUDIO_WAV, "-nt", "-np"],
-            capture_output=True,
-            text=True,
-        )
-        text = " ".join(res.stdout.strip().split())
-        if not text:
+        groq_key = CFG.get("groq_api_key", "").strip()
+        api_key = CFG.get("deepgram_api_key", "").strip()
+        if groq_key:
+            with open(AUDIO_WAV, "rb") as f:
+                audio_bytes = f.read()
+            boundary = "----WhisperPttBoundary7MA4YWxkTrZu0gW"
+            body = (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="file"; filename="audio.wav"\r\n'
+                f"Content-Type: audio/wav\r\n\r\n"
+            ).encode("utf-8") + audio_bytes + (
+                f"\r\n--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="model"\r\n\r\n'
+                f"whisper-large-v3-turbo\r\n"
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="response_format"\r\n\r\n'
+                f"text\r\n"
+                f"--{boundary}--\r\n"
+            ).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.groq.com/openai/v1/audio/transcriptions",
+                data=body,
+                headers={
+                    "Authorization": f"Bearer {groq_key}",
+                    "Content-Type": f"multipart/form-data; boundary={boundary}",
+                    "User-Agent": "curl/8.0",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                text = resp.read().decode("utf-8").strip()
+        elif api_key:
+            with open(AUDIO_WAV, "rb") as f:
+                audio_bytes = f.read()
+            req = urllib.request.Request(
+                "https://api.deepgram.com/v1/listen?model=nova-2&smart_format=true&punctuate=true",
+                data=audio_bytes,
+                headers={
+                    "Authorization": f"Token {api_key}",
+                    "Content-Type": "audio/wav",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            text = (
+                data.get("results", {})
+                .get("channels", [{}])[0]
+                .get("alternatives", [{}])[0]
+                .get("transcript", "")
+                .strip()
+            )
+        else:
+            res = subprocess.run(
+                ["whisper-cli", "-m", MODEL_PATH, "-f", AUDIO_WAV, "-t", str(CFG["threads"]), "-nt", "-np"],
+                capture_output=True,
+                text=True,
+            )
+            text = " ".join(res.stdout.strip().split())
+        if not text or not any(c.isalnum() for c in text):
             return
 
-        subprocess.run(["wl-copy"], input=text, text=True)
         if shutil.which("ydotool"):
-            # Simulate Ctrl+V (29=LCtrl, 47=V)
             subprocess.run(
-                ["ydotool", "key", "29:1", "47:1", "47:0", "29:0"],
+                ["ydotool", "type", "--key-delay", "0", "--key-hold", "0", "--", text],
                 stderr=subprocess.DEVNULL,
             )
 
