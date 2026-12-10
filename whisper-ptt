@@ -300,7 +300,7 @@ class PushToTalkApp:
                                 "role": "system",
                                 "content": (
                                     "Clean up this voice dictation: remove filler words (um, uh), "
-                                    "apply self-corrections (e.g. 'at 3 actually 4' -> 'at 4'), "
+                                    "fix obvious phonetic mishearings in context (e.g. 'get up' -> 'GitHub'), "
                                     "fix punctuation and formatting, and output ONLY the cleaned text "
                                     "with no extra commentary."
                                 ),
