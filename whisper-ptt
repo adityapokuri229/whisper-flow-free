@@ -33,6 +33,7 @@ MODEL_PATH = os.path.expanduser(CFG["model_path"])
 SAMPLE_RATE = core.SAMPLE_RATE
 BAR_COUNT = CFG["bar_count"]
 KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_ENTER, KEY_SPACE, KEY_U = 29, 42, 28, 57, 22  # Linux keycodes for ydotool
+UNICODE_PAUSE_S = 0.08
 
 
 class WaveformPill(Gtk.Window):
@@ -273,9 +274,14 @@ class PushToTalkApp:
         subprocess.run(["ydotool", "key", *seq], capture_output=True)
 
     def _type_unicode(self, ch: str):
+        # Chrome/IBus needs a moment between each step; without the pauses the
+        # shortcut is missed or swallows the next letters (tested: 80 ms is reliable, 50 ms is not).
         self._keys(KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_U)
+        time.sleep(UNICODE_PAUSE_S)
         subprocess.run(["ydotool", "type", "--key-delay", "2", "--key-hold", "1", f"{ord(ch):x}"], capture_output=True)
+        time.sleep(UNICODE_PAUSE_S)
         self._keys(KEY_SPACE)
+        time.sleep(UNICODE_PAUSE_S)
 
     def watch_keys(self):
         devices = [evdev.InputDevice(p) for p in evdev.list_devices()]

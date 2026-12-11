@@ -191,8 +191,8 @@ Line breaks are typed as **Shift+Enter**, so chat apps don't send the message ha
 Slack, Google Docs) turn the first `- ` into their own bullet and then add one to every new line, so the next items
 show as "• - bananas". With `"bullet_symbol": true` the app types `•` instead, which no app converts, so lists look
 the same everywhere. On Linux, `•` and other non-ASCII characters (₹, é, …) are typed through GNOME's Unicode input
-(Ctrl+Shift+U, hex code, Space), which works in GTK, Chrome and Electron apps with IBus (the GNOME default); it was
-tested in a GTK text box.
+(Ctrl+Shift+U, hex code, Space), with 80 ms pauses between steps (Chrome drops or garbles it with shorter pauses).
+This adds ~0.25 s per bullet. Tested in a GTK text box and in Chrome.
 
 What to tell the user:
 - **Groq free-tier limit:** the prompt is ~500 tokens, and `qwen/qwen3.8-27b` allows 7,000 input tokens per minute,
