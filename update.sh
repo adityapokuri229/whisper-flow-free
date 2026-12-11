@@ -1,15 +1,13 @@
 #!/bin/sh
-# Point ~/.local/bin at this repo (symlinks) and restart whisper-ptt.
-# After running once, a `git pull` or local edit only needs: ./update.sh
+# For development: point ~/.local/bin at this checkout (symlinks) and restart yap.
+# After a local edit or `git pull`, just run ./update.sh. First install: ./install.sh
 set -eu
 cd "$(dirname "$0")"
-python3 -c 'import numpy' 2>/dev/null || pip3 install --user -q numpy
 mkdir -p ~/.local/bin
-for f in whisper-ptt whisper-dictate whisper_core.py; do ln -sf "$PWD/$f" ~/.local/bin/$f; done
-if systemctl --user -q is-enabled whisper-ptt.service 2>/dev/null; then
-    systemctl --user restart whisper-ptt.service
+for f in yap whisper_core.py yap_setup.py; do ln -sf "$PWD/$f" ~/.local/bin/$f; done
+if systemctl --user -q is-enabled yap.service 2>/dev/null; then
+    systemctl --user restart yap.service
+    echo "yap updated and restarted."
 else
-    pkill -f '\.local/bin/whisper-ptt' || true
-    nohup ~/.local/bin/whisper-ptt >/dev/null 2>&1 &
+    echo "yap.service isn't installed yet: run ./install.sh"
 fi
-echo "whisper-ptt updated and restarted."

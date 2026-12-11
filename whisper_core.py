@@ -1,4 +1,4 @@
-"""Shared logic for Whisper Flow: config, audio checks, transcription, LLM cleanup."""
+"""Shared logic for yap: config, audio checks, transcription, LLM clean-up."""
 
 import difflib
 import http.client
@@ -15,7 +15,10 @@ import wave
 
 import numpy as np
 
-CONFIG_PATH = os.path.expanduser("~/.config/whisper-ptt/config.json")
+__version__ = "0.1.0"
+
+CONFIG_PATH = os.path.expanduser("~/.config/yap/config.json")
+OLD_CONFIG_PATH = os.path.expanduser("~/.config/whisper-ptt/config.json")  # before the rename
 SAMPLE_RATE = 16000
 BYTES_PER_SEC = SAMPLE_RATE * 2
 
@@ -36,6 +39,12 @@ BASE_CONFIG = {
     "whisper_prompt": "",
 }
 
+# Tested whisper_prompt for casual Gen Z / Hinglish speech (see AGENTS.md, step 4).
+HINGLISH_HINT = (
+    "Casual Gen Z texting, Hinglish in Roman script. Nah bro, ngl that's lowkey mid, fr. "
+    "Yeah, I'm gonna dip, kal ka plan cancel ho gaya lol."
+)
+
 MIN_DURATION_S = 0.25
 TAIL_S = 0.3  # keep recording this long after the hotkey is released
 PAD_S = 0.5  # silence appended before transcription; Whisper drops words at an abrupt end
@@ -51,14 +60,34 @@ class OfflineError(TranscriptionError):
     """The API could not be reached at all (no internet, DNS, timeout)."""
 
 
+def config_exists() -> bool:
+    return os.path.exists(CONFIG_PATH) or os.path.exists(OLD_CONFIG_PATH)
+
+
+def save_config(cfg: dict):
+    os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
+    tmp = CONFIG_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+    if os.name != "nt":
+        os.chmod(tmp, 0o600)  # holds the API key
+    os.replace(tmp, CONFIG_PATH)
+
+
+def needs_setup(cfg: dict) -> bool:
+    """True until the user has picked an engine (a Groq key, or fully offline)."""
+    return not cfg.get("groq_api_key") and not cfg.get("force_local")
+
+
 def load_config(extra_defaults=None):
     defaults = {**BASE_CONFIG, **(extra_defaults or {})}
+    if not os.path.exists(CONFIG_PATH) and os.path.exists(OLD_CONFIG_PATH):
+        with open(OLD_CONFIG_PATH, "r", encoding="utf-8") as f:
+            save_config({**defaults, **json.load(f)})  # migrate from whisper-ptt
     if os.path.exists(CONFIG_PATH):
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             return {**defaults, **json.load(f)}
-    os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
-    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-        json.dump(defaults, f, indent=2)
+    save_config(defaults)
     return dict(defaults)
 
 
@@ -138,7 +167,7 @@ class _KeepAliveClient:
                 conn.close()
 
     def request(self, method, path, body, headers, timeout):
-        headers = {"User-Agent": "whisper-flow/1.0", **headers}
+        headers = {"User-Agent": f"yap/{__version__}", **headers}
         with self.lock:
             for _ in range(2):
                 reused = self.conn is not None
@@ -166,8 +195,19 @@ class _KeepAliveClient:
 GROQ = _KeepAliveClient("api.groq.com")
 
 
+def check_groq_key(key: str) -> str:
+    """Return "" if the key works, else a short reason."""
+    try:
+        GROQ.request("GET", "/openai/v1/models", None, {"Authorization": f"Bearer {key}"}, timeout=8)
+        return ""
+    except OfflineError:
+        return "Can't reach Groq (offline?)"
+    except TranscriptionError as e:
+        return "Key rejected (HTTP 401)" if "HTTP 401" in str(e) else str(e)[:120]
+
+
 def groq_transcribe(wav: bytes, key: str, prompt: str = "") -> str:
-    boundary = "----WhisperFlow" + uuid.uuid4().hex
+    boundary = "----yap" + uuid.uuid4().hex
     extra = (
         f"--{boundary}\r\n"
         'Content-Disposition: form-data; name="prompt"\r\n\r\n'

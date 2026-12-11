@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Push-to-talk (Ctrl+Shift) floating waveform overlay + Whisper dictation."""
+"""yap for Linux (GNOME Wayland/X11): hold Ctrl+Shift, talk, release; the text is typed.
+
+Groq Whisper first, local whisper.cpp when offline. `yap --setup` opens the settings window.
+"""
 
 import math
 import os
@@ -230,7 +233,7 @@ class PushToTalkApp:
         try:
             text = core.transcribe(pcm, CFG, local_fallback=self._local_whisper)
         except core.TranscriptionError as e:
-            print(f"[whisper-ptt] {e}", file=sys.stderr, flush=True)
+            print(f"[yap] {e}", file=sys.stderr, flush=True)
             GLib.idle_add(self.pill.flash_error)
             if shutil.which("notify-send"):
                 subprocess.run(["notify-send", "-t", "3000", "Whisper", str(e)[:200]])
@@ -355,7 +358,24 @@ class PushToTalkApp:
             core.log(f"hotkey listener crashed: {e!r}; exiting so systemd restarts it")
             os._exit(1)
 
+def maybe_setup():
+    """Open the setup window on first run, or when asked with --setup."""
+    if "--setup" not in sys.argv and not core.needs_setup(CFG):
+        return
+    script = os.path.join(os.path.dirname(os.path.realpath(__file__)), "yap_setup.py")
+    try:
+        subprocess.run([sys.executable, script, "--native"], check=False)
+    except OSError as e:
+        core.log(f"setup window failed: {e}")
+    CFG.update(core.load_config())
+    if core.needs_setup(CFG):
+        core.log(f"No Groq key yet: run `yap --setup` or edit {core.CONFIG_PATH}")
+
+
 if __name__ == "__main__":
+    if "--version" in sys.argv:
+        sys.exit(print(f"yap {core.__version__}"))
+    maybe_setup()
     app = PushToTalkApp()
     threading.Thread(target=app.watch_keys_forever, daemon=True).start()
     Gtk.main()

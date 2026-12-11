@@ -1,0 +1,14 @@
+name: Idea
+description: Suggest a feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like yap to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why? (what are you trying to do)

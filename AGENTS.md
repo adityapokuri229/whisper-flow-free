@@ -1,6 +1,6 @@
 # Setup guide for AI agents
 
-You are setting up **Yap** (push-to-talk dictation) for a user.
+You are setting up **yap** (push-to-talk dictation) for a user.
 Follow this file top to bottom. **Ask the questions in step 1 before running anything**, one short message at a time,
 and use the answers to pick the steps below. Never guess an answer the user can give you.
 
@@ -8,16 +8,16 @@ and use the answers to pick the steps below. Never guess an answer the user can 
 
 - Hold `Ctrl + Shift` (for 150 ms, with no other key) → records the mic → release → transcribes → **types the text
   as keystrokes into the focused field**. The clipboard is never used. If nothing is focused, nothing is typed.
-- Engine order (Linux `whisper-ptt`):
+- Engine order (Linux `yap`):
   1. **Groq `whisper-large-v3-turbo`** (cloud, primary; fast, multilingual, handles Hinglish/mixed speech).
   2. **Local whisper.cpp model** (default `ggml-small.en.bin`), used **only when Groq can't be reached** (no internet).
      API errors such as a bad key or rate limit are shown, not silently sent to the local model.
   3. With `"force_local": true` the app never contacts Groq (fully offline).
 - The cross-platform `yap.py` (Windows/macOS/prebuilt binaries) is **Groq only**: no offline mode.
-- Config: `~/.config/whisper-ptt/config.json` (Windows: `%USERPROFILE%\.config\whisper-ptt\config.json`).
+- Config: `~/.config/yap/config.json` (Windows: `%USERPROFILE%\.config\yap\config.json`).
   It is created with defaults on first run; edit it, then restart the app.
 - Failures show a red dot on the pill. On Linux, every step is logged:
-  `journalctl --user -u whisper-ptt -f`.
+  `journalctl --user -u yap -f`.
 
 ## Step 1: Ask the user
 
@@ -60,22 +60,18 @@ Never ask for, accept, or type the user's password.
 
 ## Step 2: Install
 
-### Linux (`whisper-ptt`, GNOME Wayland/X11)
+### Linux (`yap`, GNOME Wayland/X11)
+
+`install.sh` does everything: packages (dnf/apt/pacman), `input` group, uinput udev rule, links `yap` into
+`~/.local/bin`, writes and enables `yap.service` + `ydotoold.service`. It calls `sudo` itself, so **the user must run
+it in their own terminal** (they type their password):
 
 ```bash
-sudo dnf install -y ydotool python3-gobject pulseaudio-utils        # Debian/Ubuntu: see install.sh
-sudo usermod -aG input $USER
-echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/80-uinput.rules
-sudo udevadm control --reload-rules
+./install.sh
 ```
-Tell the user to **log out and back in** (for the `input` group), then:
+If it says so, tell the user to **log out and back in** (new `input` group). Manual steps: `docs/INSTALL.md`.
 
-```bash
-./install.sh                                   # deps + scripts into ~/.local/bin
-systemctl --user enable --now ydotoold.service # needed for typing
-```
-
-For later code changes or `git pull`, `./update.sh` symlinks the scripts into `~/.local/bin` and restarts the app.
+For later code changes or `git pull`, `./update.sh` re-links the scripts and restarts the service.
 
 **Only if a local model is used (hybrid or offline):**
 ```bash
@@ -99,7 +95,9 @@ System Settings → Privacy & Security. Windows autostart: shortcut in `shell:st
 
 ## Step 3: Write the config
 
-Start the app once to create the file, stop it, then set the keys that match the answers:
+The app opens a setup window on first run (or `yap --setup`). As an agent, you can skip it by writing the config
+yourself (create `~/.config/yap/config.json` with the keys below; missing keys get defaults), then
+`systemctl --user restart yap`:
 
 | Choice | Settings |
 |---|---|
@@ -201,7 +199,7 @@ If the LLM call fails, the original transcript is typed, so it never blocks dict
 
 ## Step 5: Verify with the user
 
-1. Linux: `systemctl --user is-active whisper-ptt` → `active`; open `journalctl --user -u whisper-ptt -f`.
+1. Linux: `systemctl --user is-active yap` → `active`; open `journalctl --user -u yap -f`.
 2. Ask the user to click into a text field, hold `Ctrl + Shift`, say a sentence, release.
 3. Expected log: `recording` → `transcribed …` → (`LLM clean-up: …` when clean-up ran) → `typed (N chars)`.
 4. Hybrid: ask them to turn Wi-Fi off and repeat; expect `offline (…); using local model`.
@@ -222,7 +220,7 @@ If the LLM call fails, the original transcript is typed, so it never blocks dict
 
 The code is small on purpose; edit it directly:
 - `whisper_core.py`: shared pipeline (config, silence gate, Groq, offline fallback, LLM, hotkey timing).
-- `whisper-ptt`: Linux app (evdev hotkey, GTK pill, `parecord`, `ydotool type`, local `whisper-cli`).
+- `yap`: Linux app (evdev hotkey, GTK pill, `parecord`, `ydotool type`, local `whisper-cli`).
   For the multilingual local model, add `"-l", "auto"` to the `whisper-cli` command in `_local_whisper`.
 - `yap.py`: cross-platform app (pynput hotkey/typing, Tk pill, sounddevice).
 - To change the hotkey, change the `ctrl`/`shift` key sets in `watch_keys` / `start_hotkey_listener`.

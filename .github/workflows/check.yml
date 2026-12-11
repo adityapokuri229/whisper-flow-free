@@ -1,0 +1,26 @@
+name: Check
+
+on: [push, pull_request]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install numpy
+      - name: Compile
+        run: python -m py_compile whisper_core.py yap.py yap_setup.py && python -m py_compile yap
+      - name: Shell syntax
+        run: bash -n install.sh && sh -n update.sh
+      - name: Core self-test
+        run: |
+          python - <<'PY'
+          import whisper_core as c
+          assert c.needs_setup({"groq_api_key": "", "force_local": False})
+          assert not c.needs_setup({"groq_api_key": "gsk_x"})
+          assert c.echoes_prompt(c.HINGLISH_HINT, c.HINGLISH_HINT)
+          assert not c.echoes_prompt("I'll send the report tomorrow.", c.HINGLISH_HINT)
+          print("ok")
+          PY

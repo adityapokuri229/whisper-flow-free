@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Yap — hold Ctrl+Shift, talk, release: your words are typed wherever you are."""
+"""yap — hold Ctrl+Shift, talk, release: your words are typed wherever you are."""
 
 import sys
 import threading
@@ -228,6 +228,13 @@ class WhisperFlowApp:
 
 
 if __name__ == "__main__":
+    if "--version" in sys.argv:
+        sys.exit(print(f"yap {core.__version__}"))
+    if "--setup" in sys.argv or core.needs_setup(CFG):
+        import yap_setup
+
+        if not yap_setup.run_setup(CFG) and core.needs_setup(CFG):
+            sys.exit("yap needs a Groq API key. Run again to open setup.")
     root = tk.Tk()
     app = WhisperFlowApp(root)
     app.start_hotkey_listener()

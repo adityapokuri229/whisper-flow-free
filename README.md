@@ -1,223 +1,117 @@
-> **For AI agents:** follow [AGENTS.md](AGENTS.md) to set this up. It lists the questions to ask the user first
-> (OS, online/hybrid/offline, Groq key, local model, languages, LLM clean-up, autostart) and every step after that.
+<div align="center">
 
-# Yap
+# yap
 
-**Hold `Ctrl+Shift`, yap, let go: clean text appears wherever your cursor is.** Free, open-source, Wispr Flow-style dictation for Linux, Windows and macOS.
+**Hold `Ctrl+Shift`, talk, let go. Clean text appears wherever your cursor is.**
 
-A minimal push-to-talk voice dictation app powered by **Groq's `whisper-large-v3-turbo`** (~200–400ms latency, free daily tier), with a light LLM clean-up that removes filler sounds (um, uh, ah) and Wispr Flow-style intent correction (on by default).
+Free, open-source, Wispr Flow-style dictation for Linux, Windows and macOS.<br>
+No subscription, no account, no Electron, no clipboard. About 1,300 lines of Python.
 
-Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green dot and smooth 60 FPS middle-out waveform appears at the top-left of your screen. Release the keys to transcribe and auto-type directly into the focused input.
+<img src="assets/demo.svg" alt="yap demo: a rambling spoken sentence turns into a clean numbered list" width="760">
 
-## Features
-- **Groq `whisper-large-v3-turbo` (primary)**: sub-second cloud transcription with punctuation and capitalisation;
-  multilingual, so mixed speech like Hinglish works (free tier, no credit card).
-- **Offline fallback (Linux)**: when Groq can't be reached, a local whisper.cpp model (`small.en` by default)
-  transcribes instead. Set `"force_local": true` for fully offline use.
-- **`whisper_prompt`**: a short example of how you talk, which keeps your slang and language mix
-  (e.g. "nah" instead of "no", Hinglish in Roman script). Tested example:
-  `"Casual Gen Z texting, Hinglish in Roman script. Nah bro, ngl that's lowkey mid, fr. Yeah, I'm gonna dip, kal ka plan cancel ho gaya lol."`
-  See [AGENTS.md](AGENTS.md#step-4-language-and-style-whisper_prompt).
-- **Light clean-up (`"intent_correction": false`)**: a faster alternative that only removes filler sounds
-  (um, uh, ah) and accidental repeated words. The LLM only runs when there's a filler to remove, so clean sentences
-  have no extra delay. Turn all clean-up off with `"use_llm": false`.
-- **Intent correction (on by default, `"intent_correction": true`)**: Wispr Flow-style. Applies your corrections
-  ("7 pm, sorry, 8 pm" → "8 PM"), turns spoken lists into numbered lists, formats times/money/emails, handles
-  "new line", and fixes misheard words using `llm_context`. Adds ~0.15–0.3 s to every dictation.
-  See [AGENTS.md](AGENTS.md#2-intent-correction-on-by-default-intent_correction-true).
-- **Push-to-talk (`Ctrl + Shift`)**: hold to record, release to **type directly into the focused field**.
-  The clipboard is never used; if nothing is focused, nothing is typed.
-- **Minimal top-left waveform pill**: always-on-top overlay with a 60 FPS waveform; a red dot means an error.
-- **Silence gate**: ignores silent presses, mic pops and common Whisper silence hallucinations.
+[Install](#install) · [How it works](#how-it-works) · [Settings](#settings) · [Privacy](#privacy) · [FAQ](#faq)
 
-## Get a Groq API key (recommended, free)
+</div>
 
-Groq is the **recommended engine**: it is the fastest and most accurate option here, understands mixed languages
-like Hinglish, and its free tier is enough for normal daily dictation. No credit card is needed.
+## Why yap
 
-1. Go to **https://console.groq.com** and sign in (Google, GitHub or email).
-2. Open **API Keys** in the left menu (or go straight to https://console.groq.com/keys).
-3. Click **Create API Key**, give it a name like `whisper-flow`, and click **Submit**.
-4. **Copy the key now** (it starts with `gsk_`). Groq shows it only once; if you lose it, delete it and create a new one.
-5. Put it in your config file, `~/.config/whisper-ptt/config.json`
-   (Windows: `%USERPROFILE%\.config\whisper-ptt\config.json`; the file is created the first time you run the app):
-   ```json
-   "groq_api_key": "gsk_your_key_here"
-   ```
-6. Restart the app (Linux: `systemctl --user restart whisper-ptt`).
+- **It types what you meant, not what you said.** "Meet at 7, sorry 8" becomes "Meet at 8 PM". Spoken lists become
+  numbered lists, "new line" makes a new line, um and uh disappear, misheard names get fixed.
+- **Fast.** Groq's `whisper-large-v3-turbo` plus a quick clean-up: text lands in about a second.
+- **Tiny.** No Electron, no background browser. The Linux app idles at about 50 MB of RAM and ~0% CPU.
+- **Works where others don't.** Real keystrokes, so it works in any app, including GNOME on Wayland. Your clipboard
+  is never touched.
+- **Talks like you.** Slang and mixed languages (Gen Z, Hinglish in Roman script) stay as you said them.
+- **Offline fallback (Linux).** No internet? A local whisper.cpp model takes over automatically. Or go fully offline.
+- **Free.** Groq's free tier covers normal daily use. No credit card.
 
-Keep the key private: don't commit it to git or paste it in public places. If it leaks, delete it on the
-API Keys page and create a new one.
+## Install
 
-### Which setup should I pick?
+You need a free Groq API key: sign in at [console.groq.com/keys](https://console.groq.com/keys) →
+**Create API Key**. The setup window asks for it on first launch.
 
-| Setup | Engine | Who it's for |
-|---|---|---|
-| **Groq + offline fallback (recommended, Linux)** | Groq; local `small.en` only when there's no internet | Best of both: fast and accurate online, still works offline |
-| **Groq only (recommended, Windows/macOS)** | Groq | Simplest; needs internet |
-| Fully offline (Linux) | Local whisper.cpp model, `"force_local": true` | Audio must never leave your machine; slower, English only with `.en` models |
-
-## Bubble Positioning, Layout & Size
-Configured in `~/.config/whisper-ptt/config.json` (on Windows: `%USERPROFILE%\.config\whisper-ptt\config.json`):
-- **Position**: `x: 36`, `y: 48` (top-left)
-- **Size**: `width: 88`, `height: 26`
-- **Layout**: Green status dot on the left + `bar_count: 8` symmetric middle-out waveform bars
-
-```json
-{
-  "x": 36,
-  "y": 48,
-  "width": 88,
-  "height": 26,
-  "bar_count": 8,
-  "groq_api_key": "gsk_your_key_here",
-  "force_local": false,
-  "model_path": "~/whisper.cpp/models/ggml-small.en.bin",
-  "whisper_prompt": "",
-  "use_llm": true,
-  "intent_correction": true,
-  "llm_context": "",
-  "llm_prompt": ""
-}
-```
-
----
-
-## Installation & Setup
-
-Every option needs a **Groq API key** first (see [Get a Groq API key](#get-a-groq-api-key-recommended-free)),
-unless you choose fully offline on Linux. Get the code with:
+**Linux** (GNOME Wayland/X11, recommended: native app with offline fallback)
 ```bash
-git clone https://github.com/adityapokuri229/yap.git
-cd yap
+curl -fsSL https://raw.githubusercontent.com/adityapokuri229/yap/main/install.sh | bash
 ```
+It installs the packages (asks for your sudo password), sets up autostart, and opens setup. Log out and back in
+once if it tells you to.
 
-### Option A: Prebuilt binaries (quickest, Groq only)
-1. Download the file for your OS from [GitHub Releases](https://github.com/adityapokuri229/yap/releases):
-   `yap-windows.exe`, `yap-macos` or `yap-linux`.
-2. Run it once, then close it. This creates the config file:
-   - Windows: `%USERPROFILE%\.config\whisper-ptt\config.json`
-   - macOS/Linux: `~/.config/whisper-ptt/config.json`
-3. Open the config file and set `"groq_api_key": "gsk_..."`, then run the app again.
-4. Per-OS notes:
-   - **Windows:** if SmartScreen warns you, click **More info → Run anyway**.
-   - **macOS:** run `chmod +x yap-macos`, then right-click → **Open** the first time
-     (the app is unsigned). Grant the permissions listed in Option D, step 4.
-   - **Linux:** run `chmod +x yap-linux`. On GNOME Wayland, the native Option B works better.
+**Windows / macOS**: download from [Releases](https://github.com/adityapokuri229/yap/releases/latest), run it,
+fill in the setup window, done.
+- Windows: `yap-windows.exe`. If SmartScreen warns, **More info → Run anyway** (the app isn't code-signed yet).
+- macOS: `yap-macos.zip`, unzip, right-click the app → **Open** the first time (it isn't notarized yet). Allow **Microphone**,
+  **Accessibility** and **Input Monitoring** in System Settings → Privacy & Security.
 
----
+**Let an AI agent do it:** tell Claude Code, Cursor or Codex *"set up yap for me"* in this repo. It follows
+[AGENTS.md](AGENTS.md) and asks you the right questions.
 
-### Option B: Linux (native `whisper-ptt`, recommended on Linux)
-Uses `evdev` (hotkey), `parecord` (mic), GTK 3 (pill) and `ydotool` (typing). Supports the offline fallback.
+From source, manual steps, autostart on Windows/macOS and offline mode: [docs/INSTALL.md](docs/INSTALL.md).
 
-1. **Install system packages:**
-   ```bash
-   # Fedora
-   sudo dnf install -y ydotool python3-gobject gtk3 pulseaudio-utils python3-pip
-   # Debian / Ubuntu
-   sudo apt install -y ydotool python3-gi gir1.2-gtk-3.0 pulseaudio-utils python3-pip
-   ```
-2. **Allow reading the keyboard and typing:**
-   ```bash
-   sudo usermod -aG input $USER
-   echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/80-uinput.rules
-   sudo udevadm control --reload-rules && sudo udevadm trigger
-   ```
-   **Log out and back in** (or reboot) so the `input` group takes effect.
-3. **Install the app and start the typing helper:**
-   ```bash
-   ./install.sh
-   systemctl --user enable --now ydotoold.service
-   ```
-   If your distro has no `ydotoold.service`, start it with `ydotoold &` (or create a user service for it).
-4. **Add your Groq key:** run `whisper-ptt` once and stop it with `Ctrl + C`. This creates
-   `~/.config/whisper-ptt/config.json`. Set `"groq_api_key": "gsk_..."` in it.
-5. **Offline fallback (optional, recommended):** used only when there's no internet.
-   ```bash
-   sudo dnf install -y git cmake gcc-c++          # Debian/Ubuntu: sudo apt install -y git cmake g++
-   git clone https://github.com/ggml-org/whisper.cpp ~/whisper.cpp
-   cd ~/whisper.cpp && cmake -B build && cmake --build build -j --config Release
-   ln -sf ~/whisper.cpp/build/bin/whisper-cli ~/.local/bin/whisper-cli
-   ./models/download-ggml-model.sh small.en      # about 490 MB; use base.en for a faster, less accurate model
-   ```
-   For **fully offline** use (never contact Groq), also set `"force_local": true` in the config.
-6. **Start on login:** create `~/.config/systemd/user/whisper-ptt.service`:
-   ```ini
-   [Unit]
-   Description=Whisper Flow push-to-talk
-   After=graphical-session.target
+## How it works
 
-   [Service]
-   Environment=GDK_BACKEND=x11
-   Environment=YDOTOOL_SOCKET=%t/.ydotool_socket
-   ExecStart=%h/.local/bin/whisper-ptt
-   Restart=on-failure
-   RestartSec=2
+1. Hold **`Ctrl+Shift`** for 150 ms (with no other key, so shortcuts like `Ctrl+Shift+T` still work).
+   A small pill with a live waveform appears top-left.
+2. Talk. Let go. Recording continues 0.3 s so your last word isn't cut off.
+3. Groq Whisper transcribes it, an LLM cleans it up, and yap **types** it into the focused field.
+   A red dot on the pill means something failed; nothing is typed when no field is focused.
 
-   [Install]
-   WantedBy=graphical-session.target
-   ```
-   Then enable it:
-   ```bash
-   systemctl --user daemon-reload
-   systemctl --user enable --now whisper-ptt.service
-   ```
-7. **Test:** click into any text field, hold `Ctrl + Shift`, speak, release. To see what happens at each step:
-   ```bash
-   journalctl --user -u whisper-ptt -f
-   ```
-   After code changes or `git pull`, run `./update.sh` (re-links the scripts and restarts the app).
+| You say | yap types |
+|---|---|
+| Let's have the meeting at 7pm, sorry, 8pm. | Let's have the meeting at 8 PM. |
+| Um, so uh I was thinking we could, uh, go tomorrow. | So I was thinking we could go tomorrow. |
+| I need to buy bananas, apples. | I need to buy:<br>1) Bananas<br>2) Apples |
+| Send it to john at gmail dot com by five thirty pm tomorrow. | Send it to john@gmail.com by 5:30 PM tomorrow. |
+| Hey Sam new paragraph thanks for the update new line see you Monday. | Hey Sam<br><br>Thanks for the update.<br><br>See you Monday. |
+| Ah, kal ka plan cancel ho gaya, um, but I'll come. | Kal ka plan cancel ho gaya, but I'll come. |
 
----
+## Settings
 
-### Option C: Windows (from source)
-1. Install **Python 3.10+** from [python.org](https://www.python.org/downloads/) and tick
-   **"Add python.exe to PATH"** during setup.
-2. Install the dependencies (in the project folder):
-   ```powershell
-   pip install -r requirements.txt
-   ```
-3. Run once to create the config, then close it with `Ctrl + C`:
-   ```powershell
-   python yap.py
-   ```
-4. Set `"groq_api_key": "gsk_..."` in `%USERPROFILE%\.config\whisper-ptt\config.json` and run it again.
-   Use `pythonw yap.py` to run it without a console window.
-5. **Start on login:** press `Win + R`, type `shell:startup`, and put a shortcut there to
-   `pythonw yap.py` (or to `yap-windows.exe`).
+Run `yap --setup` (Linux) or start the app with `--setup` to reopen the setup window. Everything lives in
+`~/.config/yap/config.json` (Windows: `%USERPROFILE%\.config\yap\config.json`):
 
----
+| Setting | What it does |
+|---|---|
+| **Clean-up** | Smart (default): corrections, lists, formatting. Light: only removes um/uh. Off. |
+| **How you talk** | A short example of your style, so Whisper keeps your slang and language mix. |
+| **What you talk about** | Helps fix misheard names and jargon ("Grok" → "Groq"). |
+| **Engine** (Linux) | Groq with local fallback, or fully offline. |
 
-### Option D: macOS (from source)
-1. Install Python with Tk support: `brew install python python-tk` (or the installer from python.org).
-2. Install the dependencies (in the project folder):
-   ```bash
-   pip3 install -r requirements.txt
-   ```
-3. Run once to create the config, then stop it with `Ctrl + C`:
-   ```bash
-   python3 yap.py
-   ```
-   Set `"groq_api_key": "gsk_..."` in `~/.config/whisper-ptt/config.json`.
-4. In **System Settings → Privacy & Security**, allow your Terminal (or the built app) under:
-   - **Microphone** (recording)
-   - **Accessibility** (typing the text)
-   - **Input Monitoring** (detecting `Ctrl + Shift`)
-   Restart the Terminal after granting these.
-5. Run it again: `python3 yap.py`.
-6. **Start on login (optional):** System Settings → General → **Login Items** → add the built app,
-   or a small shell script that runs `python3 /path/to/yap.py`.
+Every key, with defaults: [AGENTS.md → Step 3](AGENTS.md#step-3-write-the-config).
 
----
+## Privacy
 
-## Usage
-- **Hold `Ctrl + Shift`**: Speak into your mic (top-left waveform pill appears).
-- **Release `Ctrl + Shift`**: Transcribes and types the text directly into the focused field (the clipboard is never touched). If nothing is focused, nothing is typed.
-- Recording starts only after holding the keys for `hotkey_hold_ms` (default 150 ms) with no other key pressed, so shortcuts like `Ctrl + Shift + T` don't trigger it.
-- A **red dot** means transcription failed (no API key, network error, etc.). On Linux, watch every step with
-  `journalctl --user -u whisper-ptt -f`.
-- `whisper-ptt` uses Groq and falls back to the local `model_path` only when there's no internet.
-  `whisper-dictate` (toggle-style, local only) reads its model from the `WHISPER_MODEL` environment variable.
+- **Online (default):** your audio goes to [Groq](https://groq.com/privacy-policy/) for transcription, and the text
+  goes to Groq again for clean-up. Nothing else leaves your machine. No analytics, no telemetry, no account.
+- **Fully offline (Linux):** pick it in setup. Audio never leaves your computer.
+- Your API key is stored only in your local config file (readable only by you).
+
+## FAQ
+
+**Is it really free?** Yes. Groq's free tier allows far more than normal dictation (about 12 smart clean-ups a
+minute; if you go over, the raw text is typed instead).
+
+**Does it work on Wayland?** Yes, that's what the native Linux app is for: it reads keys with `evdev` and types
+with `ydotool`, so it works in every app on GNOME Wayland.
+
+**Hindi, Hinglish, other languages?** Groq Whisper is multilingual. Pick "Hinglish + Gen Z" or write your own style
+example in setup. The offline `.en` models are English only.
+
+**How is this different from Wispr Flow / OpenWhispr?** Same idea, much smaller: no Electron, no account, no
+clipboard pasting, free.
+
+## Contributing
+
+Bugs and ideas welcome: [open an issue](https://github.com/adityapokuri229/yap/issues). See
+[CONTRIBUTING.md](CONTRIBUTING.md). The code is small on purpose:
+
+| File | What |
+|---|---|
+| `whisper_core.py` | Shared pipeline: config, silence gate, Groq, offline fallback, LLM clean-up, hotkey timing |
+| `yap` | Linux app: evdev hotkey, GTK pill, `parecord`, `ydotool` typing, local `whisper-cli` |
+| `yap.py` | Windows/macOS app: pynput hotkey and typing, Tk pill, sounddevice |
+| `yap_setup.py` | The setup window (tkinter) |
 
 ## License
-MIT
+
+[MIT](LICENSE)
