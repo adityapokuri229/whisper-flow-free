@@ -1,9 +1,11 @@
 """Shared logic for Whisper Flow: config, audio checks, transcription, LLM cleanup."""
 
+import difflib
 import http.client
 import io
 import json
 import os
+import re
 import socket
 import sys
 import threading
@@ -255,12 +257,37 @@ def should_transcribe(pcm: bytes) -> bool:
     return len(pcm) >= BYTES_PER_SEC * MIN_DURATION_S and rms(pcm) >= SILENCE_RMS
 
 
+def _words(s: str) -> list:
+    return re.findall(r"[a-z0-9']+", s.lower())
+
+
+def echoes_prompt(text: str, prompt: str) -> bool:
+    """Whisper repeats its prompt when it hears no real speech; detect that."""
+    if not prompt:
+        return False
+    t, p = _words(text), _words(prompt)
+    if not t or not p:
+        return False
+    # Whole transcript is a run of 3+ words copied from the prompt...
+    if len(t) >= 3 and " ".join(t) in " ".join(p):
+        return True
+    # ...or is mostly the prompt with small changes.
+    return difflib.SequenceMatcher(None, t, p).ratio() > 0.7
+
+
 def filter_text(text: str, pcm: bytes) -> str:
     """Drop empty output and common Whisper hallucinations on quiet/short clips."""
     if not text or not any(c.isalnum() for c in text):
         return ""
     quiet_or_short = rms(pcm) < 800 or len(pcm) < BYTES_PER_SEC * 1.8
     if quiet_or_short and text.lower().strip(".!? ") in HALLUCINATIONS:
+        return ""
+    return text
+
+
+def _drop_echo(text: str, cfg: dict) -> str:
+    if text and echoes_prompt(text, cfg.get("whisper_prompt", "").strip()):
+        log("dropped: transcript only repeats whisper_prompt (no real speech)")
         return ""
     return text
 
@@ -282,9 +309,8 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
         log("force_local is on; using local model")
         text = local_fallback(wav)
         groq_key = ""  # no LLM cleanup either
-        text = filter_text(text, pcm)
         log(f"transcribed {secs:.1f}s: {text!r}")
-        return text
+        return _drop_echo(filter_text(text, pcm), cfg)
     try:
         if groq_key:
             text = groq_transcribe(wav, groq_key, cfg.get("whisper_prompt", "").strip())
@@ -302,7 +328,7 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
         groq_key = ""  # LLM cleanup needs the network too
 
     log(f"transcribed {secs:.1f}s in {(time.monotonic() - t0) * 1000:.0f} ms: {text!r}")
-    text = filter_text(text, pcm)
+    text = _drop_echo(filter_text(text, pcm), cfg)
     prompt = cfg.get("llm_prompt", "").strip()
     if text and groq_key and cfg.get("use_llm") and prompt:
         text = llm_cleanup(text, groq_key, prompt)
