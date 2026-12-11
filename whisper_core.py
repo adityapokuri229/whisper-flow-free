@@ -36,6 +36,10 @@ class TranscriptionError(Exception):
     """Raised when a speech-to-text or LLM request fails."""
 
 
+class OfflineError(TranscriptionError):
+    """The API could not be reached at all (no internet, DNS, timeout)."""
+
+
 def load_config(extra_defaults=None):
     defaults = {**BASE_CONFIG, **(extra_defaults or {})}
     if os.path.exists(CONFIG_PATH):
@@ -99,7 +103,7 @@ class _KeepAliveClient:
                     self.conn.close()
                     self.conn = None
                     if attempt == 1:
-                        raise TranscriptionError(f"{self.host}: {e}") from e
+                        raise OfflineError(f"{self.host}: {e}") from e
                     continue  # stale keep-alive socket; retry once on a fresh one
                 if resp.status >= 400:
                     raise TranscriptionError(
@@ -219,14 +223,20 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
     wav = to_wav(pcm)
     groq_key = cfg.get("groq_api_key", "").strip()
     dg_key = cfg.get("deepgram_api_key", "").strip()
-    if groq_key:
-        text = groq_transcribe(wav, groq_key)
-    elif dg_key:
-        text = deepgram_transcribe(wav, dg_key)
-    elif local_fallback:
+    try:
+        if groq_key:
+            text = groq_transcribe(wav, groq_key)
+        elif dg_key:
+            text = deepgram_transcribe(wav, dg_key)
+        else:
+            raise TranscriptionError(f"No API key set in {CONFIG_PATH}")
+    except OfflineError:
+        # Only fall back to the local model when the API is unreachable;
+        # HTTP errors (bad key, rate limit) are reported instead.
+        if not local_fallback:
+            raise
         text = local_fallback(wav)
-    else:
-        raise TranscriptionError(f"No API key set in {CONFIG_PATH}")
+        groq_key = ""  # LLM cleanup needs the network too
 
     text = filter_text(text, pcm)
     prompt = cfg.get("llm_prompt", "").strip()

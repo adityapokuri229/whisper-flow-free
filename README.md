@@ -105,7 +105,7 @@ Uses `evdev`, `parecord`, `GTK3` (via XWayland for top-left placement), and `ydo
 - **Release `Ctrl + Shift`**: Transcribes and pastes the text into the active field (your clipboard is restored afterwards).
 - Recording starts only after holding the keys for `hotkey_hold_ms` (default 150 ms) with no other key pressed, so shortcuts like `Ctrl + Shift + T` don't trigger it.
 - A **red dot** means transcription failed (no API key, network error, etc.); details are printed to the terminal.
-- `whisper-dictate` reads its local model path from the `WHISPER_MODEL` environment variable; `whisper-ptt` uses `model_path` in the config.
+- `whisper-dictate` reads its local model path from the `WHISPER_MODEL` environment variable; `whisper-ptt` uses Groq and falls back to the local `model_path` (default `ggml-small.en.bin`) only when there's no internet.
 
 ## License
 MIT

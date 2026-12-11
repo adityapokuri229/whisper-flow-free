@@ -24,7 +24,7 @@ from gi.repository import GLib, Gtk  # noqa: E402
 
 CFG = core.load_config(
     {
-        "model_path": os.path.expanduser("~/whisper.cpp/models/ggml-base.en.bin"),
+        "model_path": os.path.expanduser("~/whisper.cpp/models/ggml-small.en.bin"),
         "threads": 8,
         "deepgram_api_key": "",
     }
@@ -190,7 +190,7 @@ class PushToTalkApp:
     def _local_whisper(self, wav: bytes) -> str:
         if not shutil.which("whisper-cli") or not os.path.exists(MODEL_PATH):
             raise core.TranscriptionError(
-                f"No API key set and whisper-cli/model not found ({MODEL_PATH})"
+                f"Offline and whisper-cli/model not found ({MODEL_PATH})"
             )
         with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
             tmp.write(wav)
