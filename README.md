@@ -3,7 +3,7 @@
 
 # Whisper Flow Free
 
-A minimal push-to-talk voice dictation app powered by **Groq's `whisper-large-v3-turbo`** (~200–400ms latency, free daily tier), with an optional light LLM clean-up that removes filler sounds (um, uh, ah).
+A minimal push-to-talk voice dictation app powered by **Groq's `whisper-large-v3-turbo`** (~200–400ms latency, free daily tier), with a light LLM clean-up that removes filler sounds (um, uh, ah) and optional mistake fixing.
 
 Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green dot and smooth 60 FPS middle-out waveform appears at the top-left of your screen. Release the keys to transcribe and auto-type directly into the focused input.
 
@@ -16,10 +16,12 @@ Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green
   (e.g. "nah" instead of "no", Hinglish in Roman script). Tested example:
   `"Casual Gen Z texting, Hinglish in Roman script. Nah bro, ngl that's lowkey mid, fr. Yeah, I'm gonna dip, kal ka plan cancel ho gaya lol."`
   See [AGENTS.md](AGENTS.md#step-4-language-and-style-whisper_prompt).
-- **Optional light clean-up (`"use_llm": true`)**: **off by default, opt in during setup.** Removes filler sounds
-  (um, uh, ah) and accidental repeated words, and leaves everything else as you said it. The LLM
-  (`qwen/qwen3.8-27b`) only runs when there's a filler to remove, so clean sentences have no extra delay (otherwise
-  ~0.1–0.2 s). Set `llm_prompt` for heavier custom clean-up. See [AGENTS.md](AGENTS.md#llm-post-processing-opt-in).
+- **Light clean-up (on by default)**: removes filler sounds (um, uh, ah) and accidental repeated words, and
+  leaves everything else as you said it. The LLM (`qwen/qwen3.8-27b`) only runs when there's a filler to remove,
+  so clean sentences have no extra delay. Turn off with `"use_llm": false`.
+- **Mistake fixing (opt-in, `"fix_mishearings": true`)**: also fixes words the speech model misheard as
+  similar-sounding ones (e.g. "STD model" → "STT model"), using `llm_context` to know your topic. Adds
+  ~0.15–0.3 s to every dictation. See [AGENTS.md](AGENTS.md#llm-clean-up).
 - **Push-to-talk (`Ctrl + Shift`)**: hold to record, release to **type directly into the focused field**.
   The clipboard is never used; if nothing is focused, nothing is typed.
 - **Minimal top-left waveform pill**: always-on-top overlay with a 60 FPS waveform; a red dot means an error.
@@ -69,7 +71,9 @@ Configured in `~/.config/whisper-ptt/config.json` (on Windows: `%USERPROFILE%\.c
   "force_local": false,
   "model_path": "~/whisper.cpp/models/ggml-small.en.bin",
   "whisper_prompt": "",
-  "use_llm": false,
+  "use_llm": true,
+  "fix_mishearings": false,
+  "llm_context": "",
   "llm_prompt": ""
 }
 ```
