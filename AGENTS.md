@@ -52,9 +52,6 @@ Ask these, in order. Defaults are in **bold**; recommend them if the user is uns
    times, money and emails, handles 'new line', and fixes misheard words. It adds ~0.15–0.3 s to every dictation."**
    (**No** by default.) If yes, set `"intent_correction": true` and ask **"What do you usually talk about?"** to fill
    `llm_context` (e.g. `"the speaker is a developer working with Groq, Python and AI agents."`).
-   If they turned on intent correction, also ask: **"Lists are typed with '- ' dashes. Apps like Google Chat, Slack
-   and Google Docs turn '- ' into their own bullet, so later items show up as '• - item'. Do you want lists typed
-   with a '•' symbol instead, which looks right everywhere?"** (**No** by default.) If yes, set `"bullet_symbol": true`.
 7. **Start automatically on login?** (**Yes** on Linux via systemd.)
 8. Optional: different hotkey, pill position/size? (Defaults are fine for most people.)
 
@@ -122,7 +119,6 @@ All keys:
 | `use_llm` | `true` | LLM clean-up on/off (needs Groq). On by default = light clean-up (fillers/repeats only). |
 | `intent_correction` | `false` | Opt-in Wispr Flow-style rewrite on every dictation (corrections, lists, formatting, misheard words). |
 | `llm_context` | `""` | What the user talks about; helps `intent_correction` pick the right word. |
-| `bullet_symbol` | `false` | Type list bullets as `•` instead of `- ` (avoids "• - item" in apps that auto-format dashes). |
 | `llm_prompt` | `""` | Advanced: a custom prompt that replaces both built-in prompts and runs every dictation. |
 | `llm_model` | `qwen/qwen3.8-27b` | Groq chat model for clean-up. If Groq retires it, pick another from `GET /openai/v1/models`. |
 | `hotkey_hold_ms` | `150` | How long Ctrl+Shift must be held before recording. |
@@ -187,12 +183,8 @@ Wispr Flow-style: runs on **every** dictation (~0.15–0.3 s) and returns what t
 
 Line breaks are typed as **Shift+Enter**, so chat apps don't send the message halfway through a list.
 
-**Bullet style (`bullet_symbol`, default `false`).** Lists come out with `- ` dashes. Rich-text apps (Google Chat,
-Slack, Google Docs) turn the first `- ` into their own bullet and then add one to every new line, so the next items
-show as "• - bananas". With `"bullet_symbol": true` the app types `•` instead, which no app converts, so lists look
-the same everywhere. On Linux, `•` and other non-ASCII characters (₹, é, …) are typed through GNOME's Unicode input
-(Ctrl+Shift+U, hex code, Space), with 80 ms pauses between steps (Chrome drops or garbles it with shorter pauses).
-This adds ~0.25 s per bullet. Tested in a GTK text box and in Chrome.
+Lists use `- ` dashes. Rich-text apps (Google Chat, Slack, Google Docs) turn the first `- ` into their own bullet and
+add one to every new line, so later items can show as "• - bananas"; plain-text apps show the dashes as typed.
 
 What to tell the user:
 - **Groq free-tier limit:** the prompt is ~500 tokens, and `qwen/qwen3.8-27b` allows 7,000 input tokens per minute,

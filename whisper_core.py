@@ -28,7 +28,6 @@ BASE_CONFIG = {
     "groq_api_key": "",
     "use_llm": True,
     "intent_correction": False,
-    "bullet_symbol": False,
     "llm_context": "",
     "llm_prompt": "",
     "llm_model": "qwen/qwen3.8-27b",
@@ -347,10 +346,6 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
         if prompt is not DEFAULT_LLM_PROMPT or needs_cleanup(text):
             text = llm_cleanup(text, groq_key, prompt, cfg.get("llm_model") or "qwen/qwen3.8-27b")
             log(f"LLM clean-up: {text!r}")
-    if text and cfg.get("bullet_symbol"):
-        # "•" instead of "- ": apps that auto-format "- " into their own bullets
-        # (Google Chat, Slack, Docs) would otherwise show "• - item".
-        text = re.sub(r"^(\s*)[-*] ", "\\1• ", text, flags=re.M)
     return text
 
 

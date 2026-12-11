@@ -23,8 +23,6 @@ Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green
   ("7 pm, sorry, 8 pm" → "8 PM"), turns spoken lists into bullet points, formats times/money/emails, handles
   "new line", and fixes misheard words using `llm_context`. Adds ~0.15–0.3 s to every dictation.
   See [AGENTS.md](AGENTS.md#2-intent-correction-opt-in-intent_correction-true).
-- **`•` bullets (opt-in, `"bullet_symbol": true`)**: types list bullets as `•` instead of `- `, so apps that
-  turn dashes into their own bullets (Google Chat, Slack, Docs) don't show "• - item".
 - **Push-to-talk (`Ctrl + Shift`)**: hold to record, release to **type directly into the focused field**.
   The clipboard is never used; if nothing is focused, nothing is typed.
 - **Minimal top-left waveform pill**: always-on-top overlay with a 60 FPS waveform; a red dot means an error.
@@ -76,7 +74,6 @@ Configured in `~/.config/whisper-ptt/config.json` (on Windows: `%USERPROFILE%\.c
   "whisper_prompt": "",
   "use_llm": true,
   "intent_correction": false,
-  "bullet_symbol": false,
   "llm_context": "",
   "llm_prompt": ""
 }
