@@ -12,8 +12,10 @@ Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green
   multilingual, so mixed speech like Hinglish works (free tier, no credit card).
 - **Offline fallback (Linux)**: when Groq can't be reached, a local whisper.cpp model (`small.en` by default)
   transcribes instead. Set `"force_local": true` for fully offline use.
-- **`whisper_prompt`**: a short example sentence that steers spelling, names and language mix
-  (e.g. Hinglish in Roman script).
+- **`whisper_prompt`**: one general sentence describing how you speak, which steers spelling and language mix.
+  Recommended for slang or mixed languages:
+  `"Casual, slang-heavy speech that mixes English with Hindi, Urdu and Arabic words, written in Roman script exactly as spoken."`
+  Describe your style rather than listing words. See [AGENTS.md](AGENTS.md#step-4-language-and-style-whisper_prompt).
 - **Optional LLM clean-up (`use_llm` + `llm_prompt`)**: **off by default**; removes fillers and applies
   self-corrections via `llama-3.1-8b-instant`. See [AGENTS.md](AGENTS.md#llm-post-processing-is-it-needed).
 - **Push-to-talk (`Ctrl + Shift`)**: hold to record, release to **type directly into the focused field**.
