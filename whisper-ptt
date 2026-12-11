@@ -283,17 +283,24 @@ class PushToTalkApp:
         self._keys(KEY_SPACE)
         time.sleep(UNICODE_PAUSE_S)
 
-    def watch_keys(self):
-        devices = [evdev.InputDevice(p) for p in evdev.list_devices()]
-        keyboards = [
-            d
-            for d in devices
-            if ecodes.EV_KEY in d.capabilities() and "ydotool" not in d.name.lower()
-        ]
-        if not keyboards:
-            print("No readable input devices. Add user to 'input' group.", flush=True)
-            return
+    @staticmethod
+    def _open_keyboards(known: dict) -> dict:
+        """Open every key-capable input device not yet watched (skips our ydotool device)."""
+        paths = {d.path for d in known.values()}
+        for path in evdev.list_devices():
+            if path in paths:
+                continue
+            try:
+                dev = evdev.InputDevice(path)
+                if ecodes.EV_KEY in dev.capabilities() and "ydotool" not in dev.name.lower():
+                    known[dev.fd] = dev
+                else:
+                    dev.close()
+            except OSError:
+                pass  # vanished or unreadable; try again on the next rescan
+        return known
 
+    def watch_keys(self):
         ctrl = (ecodes.KEY_LEFTCTRL, ecodes.KEY_RIGHTCTRL)
         shift = (ecodes.KEY_LEFTSHIFT, ecodes.KEY_RIGHTSHIFT)
         hotkey = core.HoldHotkey(
@@ -301,12 +308,33 @@ class PushToTalkApp:
             on_start=self.start_recording,
             on_stop=lambda: threading.Thread(target=self.stop_and_transcribe, daemon=True).start(),
         )
-        fd_map = {d.fd: d for d in keyboards}
+        fd_map = self._open_keyboards({})
+        if not fd_map:
+            core.log("No readable input devices. Add your user to the 'input' group.")
+        last_scan = time.monotonic()
 
         while True:
-            r, _, _ = select.select(fd_map.keys(), [], [])
+            # Devices come and go (Bluetooth headsets, USB keyboards, docks):
+            # rescan every 2 s and drop any device that disappears.
+            if time.monotonic() - last_scan > 2:
+                self._open_keyboards(fd_map)
+                last_scan = time.monotonic()
+            r, _, _ = select.select(list(fd_map), [], [], 2)
             for fd in r:
-                for event in fd_map[fd].read():
+                dev = fd_map.get(fd)
+                if dev is None:
+                    continue
+                try:
+                    events = list(dev.read())
+                except OSError:
+                    core.log(f"input device removed: {dev.name}")
+                    fd_map.pop(fd, None)
+                    try:
+                        dev.close()
+                    except OSError:
+                        pass
+                    continue
+                for event in events:
                     if event.type != ecodes.EV_KEY or event.value == 2:
                         continue  # skip non-key events and auto-repeat
                     if event.code in ctrl:
@@ -319,8 +347,15 @@ class PushToTalkApp:
                         (self.mods_down.add if event.value else self.mods_down.discard)(event.code)
                     (hotkey.press if event.value else hotkey.release)(kind)
 
+    def watch_keys_forever(self):
+        """If the listener ever crashes, exit so systemd restarts the whole app."""
+        try:
+            self.watch_keys()
+        except Exception as e:  # noqa: BLE001
+            core.log(f"hotkey listener crashed: {e!r}; exiting so systemd restarts it")
+            os._exit(1)
 
 if __name__ == "__main__":
     app = PushToTalkApp()
-    threading.Thread(target=app.watch_keys, daemon=True).start()
+    threading.Thread(target=app.watch_keys_forever, daemon=True).start()
     Gtk.main()
