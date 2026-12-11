@@ -25,12 +25,17 @@ Ask these, in order. Defaults are in **bold**; recommend them if the user is uns
 
 1. **Operating system?** Linux (which distro, Wayland or X11?) / Windows / macOS.
 2. **Online or offline?**
-   - **Hybrid (recommended):** Groq when online, local `small.en` when offline. *Linux only.*
-   - **Online only:** Groq only. Works on every OS. Simplest.
+   - **Hybrid (recommended on Linux):** Groq when online, local `small.en` when offline.
+   - **Online only (recommended on Windows/macOS):** Groq only. Works on every OS. Simplest.
    - **Fully offline:** local model only, audio never leaves the machine. *Linux only.* Slower and less accurate,
      English only with `.en` models.
-3. If Groq is used: **"Please paste your free Groq API key (starts with `gsk_`)."**
-   They can create one at https://console.groq.com/keys (no credit card). Never invent or reuse a key.
+3. If Groq is used (**recommended**): ask **"Do you already have a Groq API key (starts with `gsk_`)?"**
+   - If not, walk them through it, one step at a time, waiting for them to confirm each step:
+     1. Open https://console.groq.com and sign in (Google, GitHub or email). No credit card is needed.
+     2. Open **API Keys** (https://console.groq.com/keys) → **Create API Key** → name it `whisper-flow` → **Submit**.
+     3. Copy the key right away; Groq shows it only once.
+   - Ask them to paste it, then write it to `"groq_api_key"` in the config yourself.
+     Never invent, reuse or print the key back in full, and never commit it to git.
 4. If a local model is used: **which model?**
    | Model | Size | Speed (CPU) | Notes |
    |---|---|---|---|

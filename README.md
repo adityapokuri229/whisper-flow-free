@@ -21,6 +21,33 @@ Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green
 - **Minimal top-left waveform pill**: always-on-top overlay with a 60 FPS waveform; a red dot means an error.
 - **Silence gate**: ignores silent presses, mic pops and common Whisper silence hallucinations.
 
+## Get a Groq API key (recommended, free)
+
+Groq is the **recommended engine**: it is the fastest and most accurate option here, understands mixed languages
+like Hinglish, and its free tier is enough for normal daily dictation. No credit card is needed.
+
+1. Go to **https://console.groq.com** and sign in (Google, GitHub or email).
+2. Open **API Keys** in the left menu (or go straight to https://console.groq.com/keys).
+3. Click **Create API Key**, give it a name like `whisper-flow`, and click **Submit**.
+4. **Copy the key now** (it starts with `gsk_`). Groq shows it only once; if you lose it, delete it and create a new one.
+5. Put it in your config file, `~/.config/whisper-ptt/config.json`
+   (Windows: `%USERPROFILE%\.config\whisper-ptt\config.json`; the file is created the first time you run the app):
+   ```json
+   "groq_api_key": "gsk_your_key_here"
+   ```
+6. Restart the app (Linux: `systemctl --user restart whisper-ptt`).
+
+Keep the key private: don't commit it to git or paste it in public places. If it leaks, delete it on the
+API Keys page and create a new one.
+
+### Which setup should I pick?
+
+| Setup | Engine | Who it's for |
+|---|---|---|
+| **Groq + offline fallback (recommended, Linux)** | Groq; local `small.en` only when there's no internet | Best of both: fast and accurate online, still works offline |
+| **Groq only (recommended, Windows/macOS)** | Groq | Simplest; needs internet |
+| Fully offline (Linux) | Local whisper.cpp model, `"force_local": true` | Audio must never leave your machine; slower, English only with `.en` models |
+
 ## Bubble Positioning, Layout & Size
 Configured in `~/.config/whisper-ptt/config.json` (on Windows: `%USERPROFILE%\.config\whisper-ptt\config.json`):
 - **Position**: `x: 36`, `y: 48` (top-left)
