@@ -48,7 +48,7 @@ Ask these, in order. Defaults are in **bold**; recommend them if the user is uns
    runs when there's one to remove (~0.1 s then, otherwise no delay). Tell the user, and set `"use_llm": false`
    only if they don't want it. Then ask:
    **"Do you also want intent correction (Wispr Flow-style)? An LLM rewrites each dictation into what you meant:
-   it applies corrections like '7 pm, sorry, 8 pm' → '8 PM', turns spoken lists into bullet points, formats
+   it applies corrections like '7 pm, sorry, 8 pm' → '8 PM', turns spoken lists into numbered lists, formats
    times, money and emails, handles 'new line', and fixes misheard words. It adds ~0.15–0.3 s to every dictation."**
    (**No** by default.) If yes, set `"intent_correction": true` and ask **"What do you usually talk about?"** to fill
    `llm_context` (e.g. `"the speaker is a developer working with Groq, Python and AI agents."`).
@@ -174,7 +174,7 @@ Wispr Flow-style: runs on **every** dictation (~0.15–0.3 s) and returns what t
 | Self-correction ("backtrack") | Let's have the meeting at 7pm, sorry, 8pm. | Let's have the meeting at 8 PM. |
 | | It costs about fifty dollars, no wait, forty five dollars, which is like ten percent off. | It costs about $45, which is like 10% off. |
 | Keeps non-corrections | I actually enjoyed the movie a lot. | (unchanged) |
-| Bullet lists | I need to buy bananas, apples. | I need to buy:<br>- bananas<br>- apples |
+| Lists (always numbered) | I need to buy bananas, apples. | I need to buy:<br>1. Bananas<br>2. Apples |
 | Numbered lists | Things to do today, first fix the bug, second push the code, third reply to Rahul. | Things to do today:<br>1. Fix the bug<br>2. Push the code<br>3. Reply to Rahul |
 | Spoken formatting | Hey Sam new paragraph thanks for the update new line see you Monday. | Hey Sam<br><br>Thanks for the update.<br><br>See you Monday. |
 | Numbers, emails | Send it to john at gmail dot com by five thirty pm tomorrow. | Send it to john@gmail.com by 5:30 PM tomorrow. |
@@ -183,8 +183,8 @@ Wispr Flow-style: runs on **every** dictation (~0.15–0.3 s) and returns what t
 
 Line breaks are typed as **Shift+Enter**, so chat apps don't send the message halfway through a list.
 
-Lists use `- ` dashes. Rich-text apps (Google Chat, Slack, Google Docs) turn the first `- ` into their own bullet and
-add one to every new line, so later items can show as "• - bananas"; plain-text apps show the dashes as typed.
+Lists are always numbered (`1. `, `2. `, …), never `- ` dashes: some rich-text apps turn `- ` into their own bullets,
+which showed as "• - bananas".
 
 What to tell the user:
 - **Groq free-tier limit:** the prompt is ~500 tokens, and `qwen/qwen3.8-27b` allows 7,000 input tokens per minute,

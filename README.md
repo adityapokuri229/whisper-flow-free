@@ -20,7 +20,7 @@ Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green
   leaves everything else as you said it. The LLM (`qwen/qwen3.8-27b`) only runs when there's a filler to remove,
   so clean sentences have no extra delay. Turn off with `"use_llm": false`.
 - **Intent correction (opt-in, `"intent_correction": true`)**: Wispr Flow-style. Applies your corrections
-  ("7 pm, sorry, 8 pm" → "8 PM"), turns spoken lists into bullet points, formats times/money/emails, handles
+  ("7 pm, sorry, 8 pm" → "8 PM"), turns spoken lists into numbered lists, formats times/money/emails, handles
   "new line", and fixes misheard words using `llm_context`. Adds ~0.15–0.3 s to every dictation.
   See [AGENTS.md](AGENTS.md#2-intent-correction-opt-in-intent_correction-true).
 - **Push-to-talk (`Ctrl + Shift`)**: hold to record, release to **type directly into the focused field**.
