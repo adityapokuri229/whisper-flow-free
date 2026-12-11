@@ -30,10 +30,10 @@ class WaveformPill:
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         self.root.geometry(f"{self.w}x{self.h}+{CFG['x']}+{CFG['y']}")
-        self.root.configure(bg="#141418")
+        self.root.configure(bg="#0f1012")
 
         self.canvas = tk.Canvas(
-            self.root, width=self.w, height=self.h, bg="#141418", highlightthickness=0
+            self.root, width=self.w, height=self.h, bg="#0f1012", highlightthickness=0
         )
         self.canvas.pack()
 

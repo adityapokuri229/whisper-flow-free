@@ -119,7 +119,7 @@ class WaveformPill(Gtk.Window):
         cr.arc(w - r, r, r, -math.pi / 2, math.pi / 2)
         cr.arc(r, r, r, math.pi / 2, 3 * math.pi / 2)
         cr.close_path()
-        cr.set_source_rgba(0.08, 0.08, 0.10, 0.90)
+        cr.set_source_rgba(0.059, 0.063, 0.071, 0.92)  # Trace panel #0f1012
         cr.fill()
 
         # Small green dot on the left
@@ -133,7 +133,7 @@ class WaveformPill(Gtk.Window):
         gap = 4.5
         max_bar_h = h - 8
         mid = (BAR_COUNT - 1) / 2.0
-        cr.set_source_rgba(0.95, 0.95, 0.98, 0.92)
+        cr.set_source_rgba(0.957, 0.957, 0.961, 0.92)  # ink #f4f4f5
         for i, val in enumerate(self.display_bars):
             weight = 1.0 - 0.55 * (abs(i - mid) / (mid + 0.5))
             bh = max(3.0, val * max_bar_h * weight)

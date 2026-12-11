@@ -30,7 +30,9 @@ CLEANUP = {
     "Off: type exactly what Whisper hears": (False, False),
 }
 
-BG, CARD, FG, MUTED, ACCENT = "#141418", "#1e1e24", "#ececf1", "#9a9aa6", "#22c55e"
+# Same palette as Trace: near-black, hairline borders, white ink.
+BG, CARD, LINE, FG, MUTED_INK, MUTED = "#08090a", "#121316", "#2e3136", "#f4f4f5", "#b6b9bf", "#797d85"
+OK, ERR = "#f4f4f5", "#f87171"
 
 
 def run_setup(cfg: dict, offline_option: bool = False) -> bool:
@@ -42,7 +44,11 @@ def run_setup(cfg: dict, offline_option: bool = False) -> bool:
     saved = {"ok": False}
 
     base = tkfont.nametofont("TkDefaultFont")
-    base.configure(size=10)
+    fams = set(tkfont.families(root))
+    family = next((f for f in ("Geist", "Inter", "Segoe UI", "SF Pro Text", "Helvetica Neue") if f in fams), None)
+    mono = next((f for f in ("Geist Mono", "JetBrains Mono", "Cascadia Mono", "Menlo", "DejaVu Sans Mono") if f in fams),
+                "TkFixedFont")
+    base.configure(size=10, **({"family": family} if family else {}))
 
     def fnt(size=10, **kw):
         f2 = base.copy()
@@ -54,20 +60,22 @@ def run_setup(cfg: dict, offline_option: bool = False) -> bool:
     style.configure(".", background=BG, foreground=FG, fieldbackground=CARD, font=base)
     style.configure("TLabel", background=BG, foreground=FG)
     style.configure("Muted.TLabel", foreground=MUTED, font=fnt(9))
-    style.configure("H.TLabel", font=fnt(16, weight="bold"))
+    style.configure("Meta.TLabel", foreground=MUTED, font=tkfont.Font(root, family=mono, size=8))
+    style.configure("H.TLabel", font=fnt(22, weight="bold"))
     style.configure("Sec.TLabel", font=fnt(10, weight="bold"))
-    style.configure("Link.TLabel", foreground="#60a5fa", font=fnt(9, underline=1))
+    style.configure("Link.TLabel", foreground=MUTED_INK, font=fnt(9, underline=1))
     style.configure("TRadiobutton", background=BG, foreground=FG, indicatorbackground=CARD,
-                    indicatorforeground=ACCENT, indicatormargin=(0, 0, 8, 0), padding=2)
+                    indicatorforeground=FG, indicatormargin=(0, 0, 8, 0), padding=2)
     style.map("TRadiobutton", background=[("active", BG)], indicatorbackground=[("selected", CARD)])
-    style.configure("TEntry", foreground=FG, insertcolor=FG, bordercolor=CARD, padding=5)
-    style.configure("TCombobox", foreground=FG, arrowcolor=FG, padding=4)
+    style.configure("TEntry", foreground=FG, insertcolor=FG, bordercolor=LINE, lightcolor=CARD, darkcolor=CARD, padding=6)
+    style.map("TEntry", bordercolor=[("focus", MUTED)])
+    style.configure("TCombobox", foreground=FG, arrowcolor=MUTED_INK, bordercolor=LINE, background=CARD, padding=5)
     style.map("TCombobox", fieldbackground=[("readonly", CARD)], foreground=[("readonly", FG)])
-    style.configure("Accent.TButton", background=ACCENT, foreground="#0b0b0e", padding=(16, 7),
+    style.configure("Accent.TButton", background=FG, foreground="#08090a", padding=(18, 8),
                     font=fnt(10, weight="bold"), borderwidth=0)
-    style.map("Accent.TButton", background=[("active", "#16a34a")])
-    style.configure("TButton", background=CARD, foreground=FG, padding=(10, 4), borderwidth=0)
-    style.map("TButton", background=[("active", "#2a2a33")])
+    style.map("Accent.TButton", background=[("active", MUTED_INK)])
+    style.configure("TButton", background=CARD, foreground=MUTED_INK, bordercolor=LINE, padding=(12, 5), borderwidth=1)
+    style.map("TButton", background=[("active", "#1f2125")], foreground=[("active", FG)])
 
     f = ttk.Frame(root, padding=22, style="TFrame")
     style.configure("TFrame", background=BG)
@@ -75,13 +83,13 @@ def run_setup(cfg: dict, offline_option: bool = False) -> bool:
     W = 46  # entry width in characters
 
     def section(text, hint=None):
-        ttk.Label(f, text=text, style="Sec.TLabel").pack(anchor="w", pady=(14, 2))
+        ttk.Label(f, text=text, style="Sec.TLabel").pack(anchor="w", pady=(16, 2))
         if hint:
             ttk.Label(f, text=hint, style="Muted.TLabel").pack(anchor="w", pady=(0, 4))
 
     ttk.Label(f, text="yap", style="H.TLabel").pack(anchor="w")
     ttk.Label(f, text="Hold Ctrl+Shift, talk, let go. Your words get typed where your cursor is.",
-              style="Muted.TLabel").pack(anchor="w")
+              style="Muted.TLabel").pack(anchor="w", pady=(6, 4))
 
     # Engine
     mode = tk.StringVar(value="offline" if cfg.get("force_local") else "online")
@@ -107,7 +115,7 @@ def run_setup(cfg: dict, offline_option: bool = False) -> bool:
         def work():
             err = core.check_groq_key(key.get().strip())
             root.after(0, lambda: status.config(
-                text=err or "✓ Key works", foreground="#f87171" if err else ACCENT))
+                text=err or "✓ Key works", foreground=ERR if err else OK))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -162,7 +170,7 @@ def run_setup(cfg: dict, offline_option: bool = False) -> bool:
     def save():
         k = key.get().strip()
         if mode.get() == "online" and not k:
-            status.config(text="Paste a Groq key first (or pick fully offline).", foreground="#f87171")
+            status.config(text="Paste a Groq key first (or pick fully offline).", foreground=ERR)
             return
         prompt = STYLES[style_var.get()]
         use_llm, intent = CLEANUP[clean.get()]
@@ -181,7 +189,7 @@ def run_setup(cfg: dict, offline_option: bool = False) -> bool:
     bar = ttk.Frame(f)
     bar.pack(fill="x", pady=(20, 0))
     ttk.Button(bar, text="Save & start", style="Accent.TButton", command=save).pack(side="right")
-    ttk.Label(bar, text=f"v{core.__version__} · saved to ~/.config/yap/config.json", style="Muted.TLabel").pack(side="left")
+    ttk.Label(bar, text=f"V{core.__version__} · ~/.CONFIG/YAP/CONFIG.JSON", style="Meta.TLabel").pack(side="left")
     root.bind("<Return>", lambda _e: save())
     root.bind("<Escape>", lambda _e: root.destroy())
     root.mainloop()
