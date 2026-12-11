@@ -268,9 +268,11 @@ def echoes_prompt(text: str, prompt: str) -> bool:
     t, p = _words(text), _words(prompt)
     if not t or not p:
         return False
-    # Whole transcript is a run of 6+ words copied from the prompt (shorter runs are
-    # kept, so really saying a short phrase from the prompt still gets typed)...
-    if len(t) >= 6 and " ".join(t) in " ".join(p):
+    # Whole transcript is a run of 3+ words copied from the prompt...
+    if len(t) >= 3 and " ".join(t) in " ".join(p):
+        return True
+    # ...or nearly all its words come from the prompt (a slightly garbled echo)...
+    if len(t) >= 3 and sum(w in set(p) for w in t) / len(t) >= 0.8:
         return True
     # ...or is mostly the prompt with small changes.
     return difflib.SequenceMatcher(None, t, p).ratio() > 0.7
