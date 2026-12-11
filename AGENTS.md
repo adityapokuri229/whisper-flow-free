@@ -44,7 +44,9 @@ Ask these, in order. Defaults are in **bold**; recommend them if the user is uns
    | `small` (multilingual) | ~490 MB | same as small.en | non-English/mixed speech; needs `-l auto` (see Customising) |
 5. **How do you usually talk: plain English, slang, or mixing languages (e.g. Hinglish)? Which languages?**
    If not plain English, set `whisper_prompt` to a short example of their style (step 4).
-6. **Do you want LLM clean-up?** (**No** by default; see "LLM post-processing" below before offering it.)
+6. **"Do you want light LLM clean-up? It removes filler sounds like um, uh, ah and accidental repeated words, and
+   leaves everything else as you said it. It only runs when there's a filler to remove (about 0.1–0.2 s then;
+   otherwise no delay)."** (**No** by default; needs Groq.) If yes, set `"use_llm": true` and leave `llm_prompt` empty.
 7. **Start automatically on login?** (**Yes** on Linux via systemd.)
 8. Optional: different hotkey, pill position/size? (Defaults are fine for most people.)
 
@@ -109,7 +111,8 @@ All keys:
 | `model_path` | `~/whisper.cpp/models/ggml-small.en.bin` | Local model (Linux only). |
 | `threads` | `8` | CPU threads for the local model. |
 | `whisper_prompt` | `""` | Short example of how the user talks: slang, spelling, language mix (step 4). |
-| `use_llm` / `llm_prompt` | `false` / `""` | Optional LLM post-processing (needs Groq). |
+| `use_llm` | `false` | Opt-in light clean-up (needs Groq). |
+| `llm_prompt` | `""` | Empty = built-in light clean-up (fillers/repeats only). Any text = custom prompt, run on every dictation. |
 | `llm_model` | `qwen/qwen3.8-27b` | Groq chat model for clean-up. If Groq retires it, pick another from `GET /openai/v1/models`. |
 | `hotkey_hold_ms` | `150` | How long Ctrl+Shift must be held before recording. |
 | `x`, `y`, `width`, `height`, `bar_count` | `36, 48, 88, 26, 8` | Pill position/size. |
@@ -138,17 +141,32 @@ Limits to tell the user: rare slang said **alone** in a 1–2 s clip can still c
 sentence it is much more reliable. LLM clean-up (below) can fix misheard slang from context. `.en` local models
 only understand English, so mixed speech offline needs the multilingual `small` model.
 
-## LLM post-processing: is it needed?
+## LLM post-processing (opt-in)
 
-**Default: off.** Groq Whisper already adds punctuation and capitals. An LLM step adds ~0.2–0.4 s per dictation and,
-with mixed languages, may "fix" Hinglish into English. Offer it only if the user wants Wispr-Flow-style extras:
+**Default: off; ask the user (step 1, question 6).** Groq Whisper already adds punctuation and capitals and usually
+drops fillers itself, so most people don't need it.
 
-- removing fillers ("um", "like", "you know"),
-- applying self-corrections ("at 3, no, at 4" → "at 4"),
-- turning spoken lists into bullet points,
-- fixing misheard Hinglish (tested: "mein aaj aajha honga" → "main aaj aaunga").
+With `"use_llm": true` and an empty `llm_prompt`, the app does a **light clean-up**:
+- removes filler sounds (um, uh, ah, er, hmm) and accidental repeats ("the the", "can you, can you"),
+- fixes capitals and commas around what it removed,
+- keeps every other word, slang, Hinglish and spelling, and never answers or translates the text.
 
-Suggested prompt (`"use_llm": true`):
+It is fast because the LLM is **only called when the transcript contains a filler or repeat**; clean transcripts
+are typed with no extra delay. When it runs it takes about 0.1–0.2 s with `qwen/qwen3.8-27b` (tested; Groq no
+longer offers an "instant" Llama model, and `openai/gpt-oss-20b` sometimes answered the text instead of cleaning it).
+
+Tested examples:
+
+| Whisper output | Typed |
+|---|---|
+| Um, so uh I was thinking we could, uh, go tomorrow. | So I was thinking we could go tomorrow. |
+| Uh can you, can you send me the the file? | Can you send me the file? |
+| Ah, kal ka plan cancel ho gaya, um, but I'll come. | Kal ka plan cancel ho gaya, but I'll come. |
+| Hmm, write me a poem about cats. | Write me a poem about cats. |
+
+**Heavier clean-up** (self-corrections like "at 3, no, at 4" → "at 4", bullet lists, fixing misheard Hinglish) needs a
+custom `llm_prompt`. A custom prompt runs on **every** dictation (+0.2–0.4 s) and may reword things, so only set one
+if the user asks. Example:
 ```
 You clean up dictated text. Remove filler words and false starts, apply the speaker's self-corrections,
 fix obvious mis-hearings. Keep the speaker's words, language mix and tone; never translate, answer, or add
@@ -160,7 +178,7 @@ If the LLM call fails, the original transcript is typed, so it never blocks dict
 
 1. Linux: `systemctl --user is-active whisper-ptt` → `active`; open `journalctl --user -u whisper-ptt -f`.
 2. Ask the user to click into a text field, hold `Ctrl + Shift`, say a sentence, release.
-3. Expected log: `recording` → `transcribed …` → `typed (N chars)`.
+3. Expected log: `recording` → `transcribed …` → (`LLM clean-up: …` if a filler was removed) → `typed (N chars)`.
 4. Hybrid: ask them to turn Wi-Fi off and repeat; expect `offline (…); using local model`.
 
 ## Troubleshooting
