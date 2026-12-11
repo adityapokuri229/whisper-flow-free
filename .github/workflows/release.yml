@@ -14,11 +14,11 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            name: whisper-flow-free-windows.exe
+            name: yap-windows.exe
           - os: macos-latest
-            name: whisper-flow-free-macos
+            name: yap-macos
           - os: ubuntu-latest
-            name: whisper-flow-free-linux
+            name: yap-linux
 
     runs-on: ${{ matrix.os }}
 
@@ -39,7 +39,7 @@ jobs:
           pip install -r requirements.txt pyinstaller
 
       - name: Build binary
-        run: pyinstaller --onefile --noconsole --name "${{ matrix.name }}" whisper_flow_free.py
+        run: pyinstaller --onefile --noconsole --name "${{ matrix.name }}" yap.py
 
       - name: Upload to Release
         uses: softprops/action-gh-release@v2

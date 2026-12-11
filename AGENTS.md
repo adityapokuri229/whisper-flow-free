@@ -1,6 +1,6 @@
 # Setup guide for AI agents
 
-You are setting up **Whisper Flow Free** (push-to-talk dictation) for a user.
+You are setting up **Yap** (push-to-talk dictation) for a user.
 Follow this file top to bottom. **Ask the questions in step 1 before running anything**, one short message at a time,
 and use the answers to pick the steps below. Never guess an answer the user can give you.
 
@@ -13,7 +13,7 @@ and use the answers to pick the steps below. Never guess an answer the user can 
   2. **Local whisper.cpp model** (default `ggml-small.en.bin`), used **only when Groq can't be reached** (no internet).
      API errors such as a bad key or rate limit are shown, not silently sent to the local model.
   3. With `"force_local": true` the app never contacts Groq (fully offline).
-- The cross-platform `whisper_flow_free.py` (Windows/macOS/prebuilt binaries) is **Groq only**: no offline mode.
+- The cross-platform `yap.py` (Windows/macOS/prebuilt binaries) is **Groq only**: no offline mode.
 - Config: `~/.config/whisper-ptt/config.json` (Windows: `%USERPROFILE%\.config\whisper-ptt\config.json`).
   It is created with defaults on first run; edit it, then restart the app.
 - Failures show a red dot on the pill. On Linux, every step is logged:
@@ -92,7 +92,7 @@ prints the JFK quote.
 Prebuilt binary from GitHub Releases, or from source:
 ```bash
 pip install -r requirements.txt
-python whisper_flow_free.py
+python yap.py
 ```
 macOS: grant **Microphone**, **Accessibility** and **Input Monitoring** to the terminal/app in
 System Settings → Privacy & Security. Windows autostart: shortcut in `shell:startup`.
@@ -224,5 +224,5 @@ The code is small on purpose; edit it directly:
 - `whisper_core.py`: shared pipeline (config, silence gate, Groq, offline fallback, LLM, hotkey timing).
 - `whisper-ptt`: Linux app (evdev hotkey, GTK pill, `parecord`, `ydotool type`, local `whisper-cli`).
   For the multilingual local model, add `"-l", "auto"` to the `whisper-cli` command in `_local_whisper`.
-- `whisper_flow_free.py`: cross-platform app (pynput hotkey/typing, Tk pill, sounddevice).
+- `yap.py`: cross-platform app (pynput hotkey/typing, Tk pill, sounddevice).
 - To change the hotkey, change the `ctrl`/`shift` key sets in `watch_keys` / `start_hotkey_listener`.

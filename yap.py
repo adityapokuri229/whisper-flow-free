@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Whisper Flow Free — Cross-platform push-to-talk (Ctrl+Shift) dictation."""
+"""Yap — hold Ctrl+Shift, talk, release: your words are typed wherever you are."""
 
 import sys
 import threading

@@ -1,7 +1,9 @@
 > **For AI agents:** follow [AGENTS.md](AGENTS.md) to set this up. It lists the questions to ask the user first
 > (OS, online/hybrid/offline, Groq key, local model, languages, LLM clean-up, autostart) and every step after that.
 
-# Whisper Flow Free
+# Yap
+
+**Hold `Ctrl+Shift`, yap, let go: clean text appears wherever your cursor is.** Free, open-source, Wispr Flow-style dictation for Linux, Windows and macOS.
 
 A minimal push-to-talk voice dictation app powered by **Groq's `whisper-large-v3-turbo`** (~200–400ms latency, free daily tier), with a light LLM clean-up that removes filler sounds (um, uh, ah) and Wispr Flow-style intent correction (on by default).
 
@@ -86,22 +88,22 @@ Configured in `~/.config/whisper-ptt/config.json` (on Windows: `%USERPROFILE%\.c
 Every option needs a **Groq API key** first (see [Get a Groq API key](#get-a-groq-api-key-recommended-free)),
 unless you choose fully offline on Linux. Get the code with:
 ```bash
-git clone https://github.com/adityapokuri229/whisper-flow-free.git
-cd whisper-flow-free
+git clone https://github.com/adityapokuri229/yap.git
+cd yap
 ```
 
 ### Option A: Prebuilt binaries (quickest, Groq only)
-1. Download the file for your OS from [GitHub Releases](https://github.com/adityapokuri229/whisper-flow-free/releases):
-   `whisper-flow-free-windows.exe`, `whisper-flow-free-macos` or `whisper-flow-free-linux`.
+1. Download the file for your OS from [GitHub Releases](https://github.com/adityapokuri229/yap/releases):
+   `yap-windows.exe`, `yap-macos` or `yap-linux`.
 2. Run it once, then close it. This creates the config file:
    - Windows: `%USERPROFILE%\.config\whisper-ptt\config.json`
    - macOS/Linux: `~/.config/whisper-ptt/config.json`
 3. Open the config file and set `"groq_api_key": "gsk_..."`, then run the app again.
 4. Per-OS notes:
    - **Windows:** if SmartScreen warns you, click **More info → Run anyway**.
-   - **macOS:** run `chmod +x whisper-flow-free-macos`, then right-click → **Open** the first time
+   - **macOS:** run `chmod +x yap-macos`, then right-click → **Open** the first time
      (the app is unsigned). Grant the permissions listed in Option D, step 4.
-   - **Linux:** run `chmod +x whisper-flow-free-linux`. On GNOME Wayland, the native Option B works better.
+   - **Linux:** run `chmod +x yap-linux`. On GNOME Wayland, the native Option B works better.
 
 ---
 
@@ -177,12 +179,12 @@ Uses `evdev` (hotkey), `parecord` (mic), GTK 3 (pill) and `ydotool` (typing). Su
    ```
 3. Run once to create the config, then close it with `Ctrl + C`:
    ```powershell
-   python whisper_flow_free.py
+   python yap.py
    ```
 4. Set `"groq_api_key": "gsk_..."` in `%USERPROFILE%\.config\whisper-ptt\config.json` and run it again.
-   Use `pythonw whisper_flow_free.py` to run it without a console window.
+   Use `pythonw yap.py` to run it without a console window.
 5. **Start on login:** press `Win + R`, type `shell:startup`, and put a shortcut there to
-   `pythonw whisper_flow_free.py` (or to `whisper-flow-free-windows.exe`).
+   `pythonw yap.py` (or to `yap-windows.exe`).
 
 ---
 
@@ -194,7 +196,7 @@ Uses `evdev` (hotkey), `parecord` (mic), GTK 3 (pill) and `ydotool` (typing). Su
    ```
 3. Run once to create the config, then stop it with `Ctrl + C`:
    ```bash
-   python3 whisper_flow_free.py
+   python3 yap.py
    ```
    Set `"groq_api_key": "gsk_..."` in `~/.config/whisper-ptt/config.json`.
 4. In **System Settings → Privacy & Security**, allow your Terminal (or the built app) under:
@@ -202,9 +204,9 @@ Uses `evdev` (hotkey), `parecord` (mic), GTK 3 (pill) and `ydotool` (typing). Su
    - **Accessibility** (typing the text)
    - **Input Monitoring** (detecting `Ctrl + Shift`)
    Restart the Terminal after granting these.
-5. Run it again: `python3 whisper_flow_free.py`.
+5. Run it again: `python3 yap.py`.
 6. **Start on login (optional):** System Settings → General → **Login Items** → add the built app,
-   or a small shell script that runs `python3 /path/to/whisper_flow_free.py`.
+   or a small shell script that runs `python3 /path/to/yap.py`.
 
 ---
 
