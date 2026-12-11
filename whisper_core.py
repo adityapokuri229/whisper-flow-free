@@ -7,6 +7,7 @@ import os
 import socket
 import sys
 import threading
+import time
 import urllib.parse
 import uuid
 import wave
@@ -274,6 +275,7 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
         log(f"skipped: {secs:.1f}s, rms {rms(pcm):.0f} (too short or silent)")
         return ""
     wav = to_wav(pcm)
+    t0 = time.monotonic()
     groq_key = cfg.get("groq_api_key", "").strip()
     dg_key = cfg.get("deepgram_api_key", "").strip()
     if cfg.get("force_local") and local_fallback:
@@ -299,7 +301,7 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
         text = local_fallback(wav)
         groq_key = ""  # LLM cleanup needs the network too
 
-    log(f"transcribed {secs:.1f}s: {text!r}")
+    log(f"transcribed {secs:.1f}s in {(time.monotonic() - t0) * 1000:.0f} ms: {text!r}")
     text = filter_text(text, pcm)
     prompt = cfg.get("llm_prompt", "").strip()
     if text and groq_key and cfg.get("use_llm") and prompt:
