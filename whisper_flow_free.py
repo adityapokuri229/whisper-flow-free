@@ -7,7 +7,6 @@ import time
 import tkinter as tk
 
 import numpy as np
-import pyperclip
 import sounddevice as sd
 from pynput import keyboard
 
@@ -16,7 +15,6 @@ import whisper_core as core
 CFG = core.load_config()
 BAR_COUNT = CFG["bar_count"]
 WARMUP_BLOCKS = 12  # ignore the first 240ms (mic-open click)
-PASTE_MOD = keyboard.Key.cmd if sys.platform == "darwin" else keyboard.Key.ctrl
 
 
 class WaveformPill:
@@ -171,7 +169,7 @@ class WhisperFlowApp:
             self.root.after(0, self.pill.flash_error)
             return
         if text:
-            self.paste(text)
+            self.type_text(text)
 
     def _wait_for_modifiers_up(self, timeout=1.5):
         """Avoid pasting while Shift is still held (Ctrl+Shift+V means something else)."""
@@ -179,22 +177,10 @@ class WhisperFlowApp:
         while self.held and time.monotonic() < deadline:
             time.sleep(0.02)
 
-    def paste(self, text: str):
-        """Paste via clipboard (fast, layout/Unicode-safe), then restore the clipboard."""
+    def type_text(self, text: str):
+        """Type the text as keystrokes into whatever is focused (no clipboard)."""
         self._wait_for_modifiers_up()
-        try:
-            previous = pyperclip.paste()
-            pyperclip.copy(text)
-        except pyperclip.PyperclipException:
-            self.typer.type(text)  # no clipboard backend available
-            return
-        with self.typer.pressed(PASTE_MOD):
-            self.typer.tap("v")
-        time.sleep(0.3)  # let the target app read the clipboard first
-        try:
-            pyperclip.copy(previous)
-        except pyperclip.PyperclipException:
-            pass
+        self.typer.type(text)
 
     def start_hotkey_listener(self):
         ctrl_keys = {keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r}

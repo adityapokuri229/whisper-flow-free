@@ -1,0 +1,166 @@
+# Setup guide for AI agents
+
+You are setting up **Whisper Flow Free** (push-to-talk dictation) for a user.
+Follow this file top to bottom. **Ask the questions in step 1 before running anything**, one short message at a time,
+and use the answers to pick the steps below. Never guess an answer the user can give you.
+
+## How the app works (read first)
+
+- Hold `Ctrl + Shift` (for 150 ms, with no other key) → records the mic → release → transcribes → **types the text
+  as keystrokes into the focused field**. The clipboard is never used. If nothing is focused, nothing is typed.
+- Engine order (Linux `whisper-ptt`):
+  1. **Groq `whisper-large-v3-turbo`** (cloud, primary; fast, multilingual, handles Hinglish/mixed speech).
+  2. **Local whisper.cpp model** (default `ggml-small.en.bin`), used **only when Groq can't be reached** (no internet).
+     API errors such as a bad key or rate limit are shown, not silently sent to the local model.
+  3. With `"force_local": true` the app never contacts Groq (fully offline).
+- The cross-platform `whisper_flow_free.py` (Windows/macOS/prebuilt binaries) is **Groq only**: no offline mode.
+- Config: `~/.config/whisper-ptt/config.json` (Windows: `%USERPROFILE%\.config\whisper-ptt\config.json`).
+  It is created with defaults on first run; edit it, then restart the app.
+- Failures show a red dot on the pill. On Linux, every step is logged:
+  `journalctl --user -u whisper-ptt -f`.
+
+## Step 1: Ask the user
+
+Ask these, in order. Defaults are in **bold**; recommend them if the user is unsure.
+
+1. **Operating system?** Linux (which distro, Wayland or X11?) / Windows / macOS.
+2. **Online or offline?**
+   - **Hybrid (recommended):** Groq when online, local `small.en` when offline. *Linux only.*
+   - **Online only:** Groq only. Works on every OS. Simplest.
+   - **Fully offline:** local model only, audio never leaves the machine. *Linux only.* Slower and less accurate,
+     English only with `.en` models.
+3. If Groq is used: **"Please paste your free Groq API key (starts with `gsk_`)."**
+   They can create one at https://console.groq.com/keys (no credit card). Never invent or reuse a key.
+4. If a local model is used: **which model?**
+   | Model | Size | Speed (CPU) | Notes |
+   |---|---|---|---|
+   | `base.en` | ~150 MB | fastest | more misheard words |
+   | **`small.en`** | ~490 MB | ~2–3× slower than base | **recommended balance** |
+   | `small` (multilingual) | ~490 MB | same as small.en | non-English/mixed speech; needs `-l auto` (see Customising) |
+5. **Do you speak a mix of languages (e.g. Hinglish) or use special names/jargon?** If yes, set `whisper_prompt`
+   (step 4). This noticeably improves spelling of mixed-language and rare words.
+6. **Do you want LLM clean-up?** (**No** by default; see "LLM post-processing" below before offering it.)
+7. **Start automatically on login?** (**Yes** on Linux via systemd.)
+8. Optional: different hotkey, pill position/size? (Defaults are fine for most people.)
+
+Commands that need `sudo`/admin: tell the user to run them themselves and type their own password.
+Never ask for, accept, or type the user's password.
+
+## Step 2: Install
+
+### Linux (`whisper-ptt`, GNOME Wayland/X11)
+
+```bash
+sudo dnf install -y ydotool python3-gobject pulseaudio-utils        # Debian/Ubuntu: see install.sh
+sudo usermod -aG input $USER
+echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/80-uinput.rules
+sudo udevadm control --reload-rules
+```
+Tell the user to **log out and back in** (for the `input` group), then:
+
+```bash
+./install.sh                                   # deps + scripts into ~/.local/bin
+systemctl --user enable --now ydotoold.service # needed for typing
+```
+
+For later code changes or `git pull`, `./update.sh` symlinks the scripts into `~/.local/bin` and restarts the app.
+
+**Only if a local model is used (hybrid or offline):**
+```bash
+git clone https://github.com/ggml-org/whisper.cpp ~/whisper.cpp
+cd ~/whisper.cpp && cmake -B build && cmake --build build -j --config Release
+ln -sf ~/whisper.cpp/build/bin/whisper-cli ~/.local/bin/whisper-cli
+./models/download-ggml-model.sh small.en        # or base.en / small
+```
+Check: `whisper-cli -m ~/whisper.cpp/models/ggml-small.en.bin -f ~/whisper.cpp/samples/jfk.wav -nt -np`
+prints the JFK quote.
+
+### Windows / macOS
+
+Prebuilt binary from GitHub Releases, or from source:
+```bash
+pip install -r requirements.txt
+python whisper_flow_free.py
+```
+macOS: grant **Microphone**, **Accessibility** and **Input Monitoring** to the terminal/app in
+System Settings → Privacy & Security. Windows autostart: shortcut in `shell:startup`.
+
+## Step 3: Write the config
+
+Start the app once to create the file, stop it, then set the keys that match the answers:
+
+| Choice | Settings |
+|---|---|
+| Hybrid | `"groq_api_key": "gsk_…"`, `"force_local": false`, `"model_path": "~/whisper.cpp/models/ggml-small.en.bin"` |
+| Online only | `"groq_api_key": "gsk_…"`, `"force_local": false` |
+| Fully offline | `"groq_api_key": ""`, `"force_local": true`, `"model_path": "~/whisper.cpp/models/ggml-<model>.bin"` |
+
+All keys:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `groq_api_key` | `""` | Groq key. Empty = Groq not used. |
+| `force_local` | `false` | `true` = never call Groq (Linux only). |
+| `model_path` | `~/whisper.cpp/models/ggml-small.en.bin` | Local model (Linux only). |
+| `threads` | `8` | CPU threads for the local model. |
+| `whisper_prompt` | `""` | Hint text for Whisper: style, spelling, names. |
+| `use_llm` / `llm_prompt` | `false` / `""` | Optional LLM post-processing (needs Groq). |
+| `hotkey_hold_ms` | `150` | How long Ctrl+Shift must be held before recording. |
+| `x`, `y`, `width`, `height`, `bar_count` | `36, 48, 88, 26, 8` | Pill position/size. |
+| `deepgram_api_key` | `""` | Alternative cloud engine (Linux only), used if no Groq key. |
+
+## Step 4: Language and vocabulary (`whisper_prompt`)
+
+Whisper follows the style of the prompt. Use a short example sentence in the user's own style, including names
+or jargon they use. Hinglish example (tested: turns "Kalka … Horgaya" into "kal ka … ho gaya"):
+
+```json
+"whisper_prompt": "Hinglish, written in Roman script: Bro, kal ka plan cancel ho gaya, so let's meet."
+```
+
+Keep it under ~200 characters. `.en` local models only understand English, so mixed speech offline needs the
+multilingual `small` model.
+
+## LLM post-processing: is it needed?
+
+**Default: off.** Groq Whisper already adds punctuation and capitals. An LLM step adds ~0.3–1 s per dictation and,
+with mixed languages, may "fix" Hinglish into English. Offer it only if the user wants Wispr-Flow-style extras:
+
+- removing fillers ("um", "like", "you know"),
+- applying self-corrections ("at 3, no, at 4" → "at 4"),
+- turning spoken lists into bullet points.
+
+Suggested prompt (`"use_llm": true`):
+```
+You clean up dictated text. Remove filler words and false starts, apply the speaker's self-corrections,
+fix obvious mis-hearings. Keep the speaker's words, language mix and tone; never translate, answer, or add
+anything. Output only the cleaned text.
+```
+If the LLM call fails, the original transcript is typed, so it never blocks dictation.
+
+## Step 5: Verify with the user
+
+1. Linux: `systemctl --user is-active whisper-ptt` → `active`; open `journalctl --user -u whisper-ptt -f`.
+2. Ask the user to click into a text field, hold `Ctrl + Shift`, say a sentence, release.
+3. Expected log: `recording` → `transcribed …` → `typed (N chars)`.
+4. Hybrid: ask them to turn Wi-Fi off and repeat; expect `offline (…); using local model`.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| No `recording` line | User not in `input` group (log out/in), or another key was held. |
+| `skipped: … too short or silent` | Hold longer / speak louder; mic input level in system settings. |
+| `ydotool failed` | `systemctl --user enable --now ydotoold`; check `YDOTOOL_SOCKET` in the service. |
+| Red dot, `HTTP 401` | Wrong Groq key. `HTTP 429` = rate limit. |
+| Red dot, `whisper-cli/model not found` | Offline with no local model: build whisper.cpp and download the model. |
+| Hindi words garbled | Set `whisper_prompt`; offline needs the multilingual model. |
+
+## Customising
+
+The code is small on purpose; edit it directly:
+- `whisper_core.py`: shared pipeline (config, silence gate, Groq/Deepgram, offline fallback, LLM, hotkey timing).
+- `whisper-ptt`: Linux app (evdev hotkey, GTK pill, `parecord`, `ydotool type`, local `whisper-cli`).
+  For the multilingual local model, add `"-l", "auto"` to the `whisper-cli` command in `_local_whisper`.
+- `whisper_flow_free.py`: cross-platform app (pynput hotkey/typing, Tk pill, sounddevice).
+- To change the hotkey, change the `ctrl`/`shift` key sets in `watch_keys` / `start_hotkey_listener`.

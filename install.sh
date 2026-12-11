@@ -4,11 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 if command -v dnf >/dev/null; then
-    sudo dnf install -y python3-gobject gtk3 ydotool wl-clipboard pulseaudio-utils
+    sudo dnf install -y python3-gobject gtk3 ydotool pulseaudio-utils
 elif command -v apt-get >/dev/null; then
-    sudo apt-get install -y python3-gi gir1.2-gtk-3.0 ydotool wl-clipboard pulseaudio-utils
+    sudo apt-get install -y python3-gi gir1.2-gtk-3.0 ydotool pulseaudio-utils
 else
-    echo "Install manually: PyGObject (GTK 3), ydotool, wl-clipboard, parecord" >&2
+    echo "Install manually: PyGObject (GTK 3), ydotool,, parecord" >&2
 fi
 
 pip3 install --user "evdev>=1.6,<2" "numpy>=1.24"

@@ -32,7 +32,6 @@ CFG = core.load_config(
 MODEL_PATH = os.path.expanduser(CFG["model_path"])
 SAMPLE_RATE = core.SAMPLE_RATE
 BAR_COUNT = CFG["bar_count"]
-KEY_LEFTCTRL, KEY_V = 29, 47  # ydotool raw keycodes
 
 
 class WaveformPill(Gtk.Window):
@@ -154,6 +153,7 @@ class PushToTalkApp:
                 return
             self.recording = True
             self.pcm_chunks = []
+        core.log("recording")
 
         core.warm_connections(CFG)
         GLib.idle_add(self.pill.reset)
@@ -195,10 +195,10 @@ class PushToTalkApp:
         with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
             tmp.write(wav)
             tmp.flush()
-            res = subprocess.run(
-                ["whisper-cli", "-m", MODEL_PATH, "-f", tmp.name, "-t", str(CFG["threads"]), "-nt", "-np"],
-                capture_output=True,
-            )
+            cmd = ["whisper-cli", "-m", MODEL_PATH, "-f", tmp.name, "-t", str(CFG["threads"]), "-nt", "-np"]
+            if CFG.get("whisper_prompt", "").strip():
+                cmd += ["--prompt", CFG["whisper_prompt"].strip()]
+            res = subprocess.run(cmd, capture_output=True)
         if res.returncode != 0:
             raise core.TranscriptionError(res.stderr.decode("utf-8", "replace")[-200:])
         return " ".join(res.stdout.decode("utf-8", "replace").split())
@@ -225,38 +225,30 @@ class PushToTalkApp:
                 subprocess.run(["notify-send", "-t", "3000", "Whisper", str(e)[:200]])
             return
         if text:
-            self.paste(text)
+            self.type_text(text)
 
-    def paste(self, text: str):
-        """Paste via clipboard + Ctrl+V (instant, Unicode-safe); fall back to typing."""
+    def type_text(self, text: str):
+        """Type the text as keystrokes into whatever is focused (no clipboard)."""
         if not shutil.which("ydotool"):
+            core.log("ydotool not found; cannot type")
             return
         deadline = time.monotonic() + 1.5
         while self.mods_down and time.monotonic() < deadline:
-            time.sleep(0.02)  # don't send Ctrl+V while Shift is still physically held
-
-        if shutil.which("wl-copy"):
-            prev = None
-            if shutil.which("wl-paste"):
-                r = subprocess.run(["wl-paste", "-n"], capture_output=True, timeout=1)
-                prev = r.stdout if r.returncode == 0 else None
-            subprocess.run(["wl-copy", "--", text], timeout=2)
-            subprocess.run(
-                ["ydotool", "key", f"{KEY_LEFTCTRL}:1", f"{KEY_V}:1", f"{KEY_V}:0", f"{KEY_LEFTCTRL}:0"],
-                stderr=subprocess.DEVNULL,
-            )
-            time.sleep(0.3)  # let the target app read the clipboard
-            if prev is not None:
-                subprocess.run(["wl-copy"], input=prev, timeout=2)
-        else:
-            subprocess.run(
-                ["ydotool", "type", "--key-delay", "0", "--key-hold", "0", "--", text],
-                stderr=subprocess.DEVNULL,
-            )
+            time.sleep(0.02)  # wait until Ctrl/Shift are physically released
+        r = subprocess.run(
+            ["ydotool", "type", "--key-delay", "2", "--key-hold", "2", "--", text],
+            capture_output=True,
+            text=True,
+        )
+        core.log(f"typed ({len(text)} chars)" if r.returncode == 0 else f"ydotool failed: {r.stderr.strip()}")
 
     def watch_keys(self):
         devices = [evdev.InputDevice(p) for p in evdev.list_devices()]
-        keyboards = [d for d in devices if ecodes.EV_KEY in d.capabilities()]
+        keyboards = [
+            d
+            for d in devices
+            if ecodes.EV_KEY in d.capabilities() and "ydotool" not in d.name.lower()
+        ]
         if not keyboards:
             print("No readable input devices. Add user to 'input' group.", flush=True)
             return

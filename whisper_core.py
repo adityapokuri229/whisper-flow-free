@@ -4,6 +4,8 @@ import http.client
 import io
 import json
 import os
+import socket
+import sys
 import threading
 import urllib.parse
 import uuid
@@ -25,6 +27,8 @@ BASE_CONFIG = {
     "use_llm": False,
     "llm_prompt": "",
     "hotkey_hold_ms": 150,
+    "force_local": False,
+    "whisper_prompt": "",
 }
 
 MIN_DURATION_S = 0.25
@@ -68,33 +72,72 @@ def to_wav(pcm: bytes) -> bytes:
     return buf.getvalue()
 
 
+def log(msg: str):
+    print(f"[whisper] {msg}", file=sys.stderr, flush=True)
+
+
+def _resolve(host: str, limit_s: float) -> bool:
+    """DNS lookup with a hard time limit (getaddrinfo itself can hang offline)."""
+    result = []
+
+    def lookup():
+        try:
+            socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+            result.append(True)
+        except OSError:
+            pass
+
+    t = threading.Thread(target=lookup, daemon=True)
+    t.start()
+    t.join(limit_s)
+    return bool(result)
+
+
 class _KeepAliveClient:
-    """One persistent HTTPS connection per host, reconnecting on failure."""
+    """One persistent HTTPS connection per host, failing fast when offline."""
+
+    DNS_LIMIT_S = 2.0
+    CONNECT_TIMEOUT_S = 4.0
 
     def __init__(self, host: str):
         self.host = host
         self.conn = None
         self.lock = threading.Lock()
 
+    def _open(self):
+        if not _resolve(self.host, self.DNS_LIMIT_S):
+            raise OfflineError(f"{self.host}: DNS lookup failed (offline?)")
+        conn = http.client.HTTPSConnection(self.host, timeout=self.CONNECT_TIMEOUT_S)
+        try:
+            conn.connect()
+        except OSError as e:
+            conn.close()
+            raise OfflineError(f"{self.host}: {e}") from e
+        return conn
+
     def warm(self):
         """Open the connection ahead of time (e.g. when recording starts)."""
         with self.lock:
+            if self.conn is not None:
+                return
+        try:
+            conn = self._open()
+        except OfflineError:
+            return
+        with self.lock:
             if self.conn is None:
-                try:
-                    self.conn = http.client.HTTPSConnection(self.host, timeout=15)
-                    self.conn.connect()
-                except OSError:
-                    self.conn = None
+                self.conn = conn
+            else:
+                conn.close()
 
     def request(self, method, path, body, headers, timeout):
         headers = {"User-Agent": "whisper-flow/1.0", **headers}
         with self.lock:
-            for attempt in range(2):
-                if self.conn is None:
-                    self.conn = http.client.HTTPSConnection(self.host, timeout=timeout)
-                self.conn.timeout = timeout
-                if self.conn.sock is not None:
-                    self.conn.sock.settimeout(timeout)
+            for _ in range(2):
+                reused = self.conn is not None
+                if not reused:
+                    self.conn = self._open()
+                self.conn.sock.settimeout(timeout)
                 try:
                     self.conn.request(method, path, body=body, headers=headers)
                     resp = self.conn.getresponse()
@@ -102,23 +145,30 @@ class _KeepAliveClient:
                 except (http.client.HTTPException, OSError) as e:
                     self.conn.close()
                     self.conn = None
-                    if attempt == 1:
-                        raise OfflineError(f"{self.host}: {e}") from e
-                    continue  # stale keep-alive socket; retry once on a fresh one
+                    if reused:
+                        continue  # stale keep-alive socket; retry once on a fresh one
+                    raise OfflineError(f"{self.host}: {e}") from e
                 if resp.status >= 400:
                     raise TranscriptionError(
                         f"{self.host} HTTP {resp.status}: {data[:200].decode('utf-8', 'replace')}"
                     )
                 return data
-        raise TranscriptionError(f"{self.host}: request failed")
+        raise OfflineError(f"{self.host}: request failed")
 
 
 GROQ = _KeepAliveClient("api.groq.com")
 DEEPGRAM = _KeepAliveClient("api.deepgram.com")
 
 
-def groq_transcribe(wav: bytes, key: str) -> str:
+def groq_transcribe(wav: bytes, key: str, prompt: str = "") -> str:
     boundary = "----WhisperFlow" + uuid.uuid4().hex
+    extra = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="prompt"\r\n\r\n'
+        f"{prompt}\r\n"
+        if prompt
+        else ""
+    )
     body = (
         f"--{boundary}\r\n"
         'Content-Disposition: form-data; name="file"; filename="audio.wav"\r\n'
@@ -130,6 +180,7 @@ def groq_transcribe(wav: bytes, key: str) -> str:
         f"--{boundary}\r\n"
         'Content-Disposition: form-data; name="response_format"\r\n\r\n'
         "text\r\n"
+        f"{extra}"
         f"--{boundary}--\r\n"
     ).encode()
     data = GROQ.request(
@@ -218,26 +269,37 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
 
     Raises TranscriptionError when no backend is configured or a request fails.
     """
+    secs = len(pcm) / BYTES_PER_SEC
     if not should_transcribe(pcm):
+        log(f"skipped: {secs:.1f}s, rms {rms(pcm):.0f} (too short or silent)")
         return ""
     wav = to_wav(pcm)
     groq_key = cfg.get("groq_api_key", "").strip()
     dg_key = cfg.get("deepgram_api_key", "").strip()
+    if cfg.get("force_local") and local_fallback:
+        log("force_local is on; using local model")
+        text = local_fallback(wav)
+        groq_key = ""  # no LLM cleanup either
+        text = filter_text(text, pcm)
+        log(f"transcribed {secs:.1f}s: {text!r}")
+        return text
     try:
         if groq_key:
-            text = groq_transcribe(wav, groq_key)
+            text = groq_transcribe(wav, groq_key, cfg.get("whisper_prompt", "").strip())
         elif dg_key:
             text = deepgram_transcribe(wav, dg_key)
         else:
             raise TranscriptionError(f"No API key set in {CONFIG_PATH}")
-    except OfflineError:
+    except OfflineError as e:
         # Only fall back to the local model when the API is unreachable;
         # HTTP errors (bad key, rate limit) are reported instead.
         if not local_fallback:
             raise
+        log(f"offline ({e}); using local model")
         text = local_fallback(wav)
         groq_key = ""  # LLM cleanup needs the network too
 
+    log(f"transcribed {secs:.1f}s: {text!r}")
     text = filter_text(text, pcm)
     prompt = cfg.get("llm_prompt", "").strip()
     if text and groq_key and cfg.get("use_llm") and prompt:
