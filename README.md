@@ -74,73 +74,128 @@ Configured in `~/.config/whisper-ptt/config.json` (on Windows: `%USERPROFILE%\.c
 
 ## Installation & Setup
 
-### Option A: Prebuilt Binaries (Windows / macOS / Linux)
-Download the latest binary for your OS from [GitHub Releases](https://github.com/adityapokuri229/whisper-flow-free/releases):
-- **Windows**: `whisper-flow-free-windows.exe`
-- **macOS**: `whisper-flow-free-macos`
-- **Linux**: `whisper-flow-free-linux`
+Every option needs a **Groq API key** first (see [Get a Groq API key](#get-a-groq-api-key-recommended-free)),
+unless you choose fully offline on Linux. Get the code with:
+```bash
+git clone https://github.com/adityapokuri229/whisper-flow-free.git
+cd whisper-flow-free
+```
+
+### Option A: Prebuilt binaries (quickest, Groq only)
+1. Download the file for your OS from [GitHub Releases](https://github.com/adityapokuri229/whisper-flow-free/releases):
+   `whisper-flow-free-windows.exe`, `whisper-flow-free-macos` or `whisper-flow-free-linux`.
+2. Run it once, then close it. This creates the config file:
+   - Windows: `%USERPROFILE%\.config\whisper-ptt\config.json`
+   - macOS/Linux: `~/.config/whisper-ptt/config.json`
+3. Open the config file and set `"groq_api_key": "gsk_..."`, then run the app again.
+4. Per-OS notes:
+   - **Windows:** if SmartScreen warns you, click **More info → Run anyway**.
+   - **macOS:** run `chmod +x whisper-flow-free-macos`, then right-click → **Open** the first time
+     (the app is unsigned). Grant the permissions listed in Option D, step 4.
+   - **Linux:** run `chmod +x whisper-flow-free-linux`. On GNOME Wayland, the native Option B works better.
 
 ---
 
-### Option B: Linux (GNOME Wayland — Native `whisper-ptt`)
-Uses `evdev`, `parecord`, `GTK3` (via XWayland for top-left placement), and `ydotool`.
+### Option B: Linux (native `whisper-ptt`, recommended on Linux)
+Uses `evdev` (hotkey), `parecord` (mic), GTK 3 (pill) and `ydotool` (typing). Supports the offline fallback.
 
-1. **Install dependencies & permissions** (Fedora):
+1. **Install system packages:**
    ```bash
-   sudo dnf install -y ydotool python3-gobject
+   # Fedora
+   sudo dnf install -y ydotool python3-gobject gtk3 pulseaudio-utils python3-pip
+   # Debian / Ubuntu
+   sudo apt install -y ydotool python3-gi gir1.2-gtk-3.0 pulseaudio-utils python3-pip
+   ```
+2. **Allow reading the keyboard and typing:**
+   ```bash
    sudo usermod -aG input $USER
    echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/80-uinput.rules
-   sudo udevadm control --reload-rules && sudo chgrp input /dev/uinput && sudo chmod 0660 /dev/uinput
+   sudo udevadm control --reload-rules && sudo udevadm trigger
    ```
-   > Log out and log back in (or reboot) so the `input` group takes effect.
-
-2. **Install scripts**:
+   **Log out and back in** (or reboot) so the `input` group takes effect.
+3. **Install the app and start the typing helper:**
    ```bash
-   chmod +x install.sh
    ./install.sh
    systemctl --user enable --now ydotoold.service
    ```
-   After code changes or `git pull`, run `./update.sh` (symlinks the scripts and restarts the app).
+   If your distro has no `ydotoold.service`, start it with `ydotoold &` (or create a user service for it).
+4. **Add your Groq key:** run `whisper-ptt` once and stop it with `Ctrl + C`. This creates
+   `~/.config/whisper-ptt/config.json`. Set `"groq_api_key": "gsk_..."` in it.
+5. **Offline fallback (optional, recommended):** used only when there's no internet.
+   ```bash
+   sudo dnf install -y git cmake gcc-c++          # Debian/Ubuntu: sudo apt install -y git cmake g++
+   git clone https://github.com/ggml-org/whisper.cpp ~/whisper.cpp
+   cd ~/whisper.cpp && cmake -B build && cmake --build build -j --config Release
+   ln -sf ~/whisper.cpp/build/bin/whisper-cli ~/.local/bin/whisper-cli
+   ./models/download-ggml-model.sh small.en      # about 490 MB; use base.en for a faster, less accurate model
+   ```
+   For **fully offline** use (never contact Groq), also set `"force_local": true` in the config.
+6. **Start on login:** create `~/.config/systemd/user/whisper-ptt.service`:
+   ```ini
+   [Unit]
+   Description=Whisper Flow push-to-talk
+   After=graphical-session.target
 
-3. **Offline fallback (optional, recommended)**: build [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
-   in `~/whisper.cpp`, link `build/bin/whisper-cli` into `~/.local/bin`, and download the model with
-   `./models/download-ggml-model.sh small.en`. Full steps are in [AGENTS.md](AGENTS.md).
+   [Service]
+   Environment=GDK_BACKEND=x11
+   Environment=YDOTOOL_SOCKET=%t/.ydotool_socket
+   ExecStart=%h/.local/bin/whisper-ptt
+   Restart=on-failure
+   RestartSec=2
 
-4. **Autostart on login (`systemd --user`)**:
-   Enable `ydotoold.service` and `whisper-ptt.service` (with `Environment=GDK_BACKEND=x11` and `Environment=YDOTOOL_SOCKET=/run/user/1000/.ydotool_socket`) under `graphical-session.target`.
+   [Install]
+   WantedBy=graphical-session.target
+   ```
+   Then enable it:
+   ```bash
+   systemctl --user daemon-reload
+   systemctl --user enable --now whisper-ptt.service
+   ```
+7. **Test:** click into any text field, hold `Ctrl + Shift`, speak, release. To see what happens at each step:
+   ```bash
+   journalctl --user -u whisper-ptt -f
+   ```
+   After code changes or `git pull`, run `./update.sh` (re-links the scripts and restarts the app).
 
 ---
 
-### Option C: Windows (From Source)
-1. Install **Python 3.10+**.
-2. Install dependencies:
+### Option C: Windows (from source)
+1. Install **Python 3.10+** from [python.org](https://www.python.org/downloads/) and tick
+   **"Add python.exe to PATH"** during setup.
+2. Install the dependencies (in the project folder):
    ```powershell
    pip install -r requirements.txt
    ```
-3. Add your `groq_api_key` to `%USERPROFILE%\.config\whisper-ptt\config.json`.
-4. Run:
+3. Run once to create the config, then close it with `Ctrl + C`:
    ```powershell
    python whisper_flow_free.py
    ```
-   *(To autostart on login, press `Win + R`, type `shell:startup`, and place a shortcut to `whisper-flow-free-windows.exe` or `pythonw whisper_flow_free.py`.)*
+4. Set `"groq_api_key": "gsk_..."` in `%USERPROFILE%\.config\whisper-ptt\config.json` and run it again.
+   Use `pythonw whisper_flow_free.py` to run it without a console window.
+5. **Start on login:** press `Win + R`, type `shell:startup`, and put a shortcut there to
+   `pythonw whisper_flow_free.py` (or to `whisper-flow-free-windows.exe`).
 
 ---
 
-### Option D: macOS (From Source)
-1. Install **Python 3.10+** (e.g. `brew install python-tk`).
-2. Install dependencies:
+### Option D: macOS (from source)
+1. Install Python with Tk support: `brew install python python-tk` (or the installer from python.org).
+2. Install the dependencies (in the project folder):
    ```bash
    pip3 install -r requirements.txt
    ```
-3. Add your `groq_api_key` to `~/.config/whisper-ptt/config.json`.
-4. Grant permissions in **System Settings → Privacy & Security** for your Terminal (or the built app):
-   - **Microphone** (to record audio)
-   - **Accessibility** (to auto-type via `pynput`)
-   - **Input Monitoring** (to detect `Ctrl + Shift` globally)
-5. Run:
+3. Run once to create the config, then stop it with `Ctrl + C`:
    ```bash
    python3 whisper_flow_free.py
    ```
+   Set `"groq_api_key": "gsk_..."` in `~/.config/whisper-ptt/config.json`.
+4. In **System Settings → Privacy & Security**, allow your Terminal (or the built app) under:
+   - **Microphone** (recording)
+   - **Accessibility** (typing the text)
+   - **Input Monitoring** (detecting `Ctrl + Shift`)
+   Restart the Terminal after granting these.
+5. Run it again: `python3 whisper_flow_free.py`.
+6. **Start on login (optional):** System Settings → General → **Login Items** → add the built app,
+   or a small shell script that runs `python3 /path/to/whisper_flow_free.py`.
 
 ---
 
