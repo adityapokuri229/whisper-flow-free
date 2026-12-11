@@ -236,7 +236,7 @@ class PushToTalkApp:
         while self.mods_down and time.monotonic() < deadline:
             time.sleep(0.02)  # wait until Ctrl/Shift are physically released
         r = subprocess.run(
-            ["ydotool", "type", "--key-delay", "2", "--key-hold", "2", "--", text],
+            ["ydotool", "type", "--key-delay", "0", "--key-hold", "0", "--", text],
             capture_output=True,
             text=True,
         )
