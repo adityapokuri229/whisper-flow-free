@@ -13,10 +13,16 @@ SRC="${YAP_DIR:-$HOME/.local/share/yap}"
 
 say() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 
-# When piped from curl there is no checkout next to this script: clone one.
+# Three ways in: a git checkout (use it in place), an unpacked release tarball (copy it to
+# ~/.local/share/yap so the download folder can be deleted), or curl | bash (clone).
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
-if [[ -n "$here" && -f "$here/whisper_core.py" ]]; then
+if [[ -n "$here" && -f "$here/whisper_core.py" && -d "$here/.git" ]]; then
     SRC="$here"
+elif [[ -n "$here" && -f "$here/whisper_core.py" ]]; then
+    if [[ "$here" != "$SRC" ]]; then
+        mkdir -p "$SRC"
+        cp -f "$here"/{yap,whisper_core.py,yap_setup.py,install.sh} "$SRC"/
+    fi
 else
     command -v git >/dev/null || { echo "Install git first." >&2; exit 1; }
     if [[ -d "$SRC/.git" ]]; then git -C "$SRC" pull -q --ff-only; else git clone -q --depth 1 "$REPO" "$SRC"; fi

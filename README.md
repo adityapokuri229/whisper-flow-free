@@ -34,7 +34,8 @@ You need a free Groq API key: sign in at [console.groq.com/keys](https://console
 ```bash
 curl -fsSL https://raw.githubusercontent.com/adityapokuri229/yap/main/install.sh | bash
 ```
-It installs the packages (asks for your sudo password), sets up autostart, and opens setup. Log out and back in
+Or download `yap-linux.tar.gz` from [Releases](https://github.com/adityapokuri229/yap/releases/latest) and run
+`tar xzf yap-linux.tar.gz && ./yap-linux/install.sh`. Either way it installs the packages (asks for your sudo password), sets up autostart, and opens setup. Log out and back in
 once if it tells you to.
 
 **Windows / macOS**: download from [Releases](https://github.com/adityapokuri229/yap/releases/latest), run it,
