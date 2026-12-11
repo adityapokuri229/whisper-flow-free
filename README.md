@@ -3,7 +3,7 @@
 
 # Whisper Flow Free
 
-A minimal push-to-talk voice dictation app powered by **Groq's `whisper-large-v3-turbo`** (~200–400ms latency, free daily tier), with a light LLM clean-up that removes filler sounds (um, uh, ah) and optional mistake fixing.
+A minimal push-to-talk voice dictation app powered by **Groq's `whisper-large-v3-turbo`** (~200–400ms latency, free daily tier), with a light LLM clean-up that removes filler sounds (um, uh, ah) and optional Wispr Flow-style intent correction.
 
 Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green dot and smooth 60 FPS middle-out waveform appears at the top-left of your screen. Release the keys to transcribe and auto-type directly into the focused input.
 
@@ -19,9 +19,10 @@ Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green
 - **Light clean-up (on by default)**: removes filler sounds (um, uh, ah) and accidental repeated words, and
   leaves everything else as you said it. The LLM (`qwen/qwen3.8-27b`) only runs when there's a filler to remove,
   so clean sentences have no extra delay. Turn off with `"use_llm": false`.
-- **Mistake fixing (opt-in, `"fix_mishearings": true`)**: also fixes words the speech model misheard as
-  similar-sounding ones (e.g. "STD model" → "STT model"), using `llm_context` to know your topic. Adds
-  ~0.15–0.3 s to every dictation. See [AGENTS.md](AGENTS.md#llm-clean-up).
+- **Intent correction (opt-in, `"intent_correction": true`)**: Wispr Flow-style. Applies your corrections
+  ("7 pm, sorry, 8 pm" → "8 PM"), turns spoken lists into bullet points, formats times/money/emails, handles
+  "new line", and fixes misheard words using `llm_context`. Adds ~0.15–0.3 s to every dictation.
+  See [AGENTS.md](AGENTS.md#2-intent-correction-opt-in-intent_correction-true).
 - **Push-to-talk (`Ctrl + Shift`)**: hold to record, release to **type directly into the focused field**.
   The clipboard is never used; if nothing is focused, nothing is typed.
 - **Minimal top-left waveform pill**: always-on-top overlay with a 60 FPS waveform; a red dot means an error.
@@ -72,7 +73,7 @@ Configured in `~/.config/whisper-ptt/config.json` (on Windows: `%USERPROFILE%\.c
   "model_path": "~/whisper.cpp/models/ggml-small.en.bin",
   "whisper_prompt": "",
   "use_llm": true,
-  "fix_mishearings": false,
+  "intent_correction": false,
   "llm_context": "",
   "llm_prompt": ""
 }

@@ -47,9 +47,10 @@ Ask these, in order. Defaults are in **bold**; recommend them if the user is uns
 6. Clean-up (needs Groq). **Light clean-up is on by default:** it removes um/uh/ah and accidental repeats and only
    runs when there's one to remove (~0.1 s then, otherwise no delay). Tell the user, and set `"use_llm": false`
    only if they don't want it. Then ask:
-   **"Do you also want mistake fixing? An LLM reads every sentence and fixes words the speech model misheard as
-   similar-sounding ones (e.g. 'STD model' → 'STT model'). It adds ~0.15–0.3 s to every dictation."**
-   (**No** by default.) If yes, set `"fix_mishearings": true` and ask **"What do you usually talk about?"** to fill
+   **"Do you also want intent correction (Wispr Flow-style)? An LLM rewrites each dictation into what you meant:
+   it applies corrections like '7 pm, sorry, 8 pm' → '8 PM', turns spoken lists into bullet points, formats
+   times, money and emails, handles 'new line', and fixes misheard words. It adds ~0.15–0.3 s to every dictation."**
+   (**No** by default.) If yes, set `"intent_correction": true` and ask **"What do you usually talk about?"** to fill
    `llm_context` (e.g. `"the speaker is a developer working with Groq, Python and AI agents."`).
 7. **Start automatically on login?** (**Yes** on Linux via systemd.)
 8. Optional: different hotkey, pill position/size? (Defaults are fine for most people.)
@@ -116,8 +117,8 @@ All keys:
 | `threads` | `8` | CPU threads for the local model. |
 | `whisper_prompt` | `""` | Short example of how the user talks: slang, spelling, language mix (step 4). |
 | `use_llm` | `true` | LLM clean-up on/off (needs Groq). On by default = light clean-up (fillers/repeats only). |
-| `fix_mishearings` | `false` | Opt-in: also fix misheard sound-alike words, on every dictation. |
-| `llm_context` | `""` | What the user talks about; helps `fix_mishearings` pick the right word. |
+| `intent_correction` | `false` | Opt-in Wispr Flow-style rewrite on every dictation (corrections, lists, formatting, misheard words). |
+| `llm_context` | `""` | What the user talks about; helps `intent_correction` pick the right word. |
 | `llm_prompt` | `""` | Advanced: a custom prompt that replaces both built-in prompts and runs every dictation. |
 | `llm_model` | `qwen/qwen3.8-27b` | Groq chat model for clean-up. If Groq retires it, pick another from `GET /openai/v1/models`. |
 | `hotkey_hold_ms` | `150` | How long Ctrl+Shift must be held before recording. |
@@ -164,21 +165,34 @@ There are two levels, both using `llm_model` (default `qwen/qwen3.8-27b`) on Gro
 | Ah, kal ka plan cancel ho gaya, um, but I'll come. | Kal ka plan cancel ho gaya, but I'll come. |
 | Hmm, write me a poem about cats. | Write me a poem about cats. |
 
-### 2. Mistake fixing: opt-in (`"fix_mishearings": true`)
-Runs on **every** dictation (~0.15–0.3 s) and, on top of the light clean-up, fixes words Whisper misheard as
-similar-sounding ones and applies self-corrections ("at 3, no, at 4" → "at 4"). The built-in prompt lives in
-`MISHEARING_PROMPT` in `whisper_core.py`. Set `llm_context` to what the user talks about: with a developer context,
-"STD model" → "STT model" and "Grok" → "Groq" were fixed in testing.
+### 2. Intent correction: opt-in (`"intent_correction": true`)
+Wispr Flow-style: runs on **every** dictation (~0.15–0.3 s) and returns what the speaker meant. Built-in prompt:
+`INTENT_PROMPT` in `whisper_core.py`. Set `llm_context` to what the user talks about.
 
-What to tell the user (tested on real misheard dictations):
-- With `qwen/qwen3.8-27b` (default) it is fast and safe: it fixes jargon and fillers and never changed meaning in
-  tests, but it leaves hard sound-alikes alone ("error" for "era", "wealthy readers" for "12th graders").
-- `openai/gpt-oss-120b` fixes more ("error" → "era", "aajha honga" → "aa jaunga") but is ~3× slower
-  (~0.5–0.9 s or more) and sometimes **invents** words to make a sentence fit, so it isn't the default.
-- No setup is perfect: a sound-alike that is also a sensible phrase can't be recovered without more context.
+| Feature | Whisper output | Typed |
+|---|---|---|
+| Self-correction ("backtrack") | Let's have the meeting at 7pm, sorry, 8pm. | Let's have the meeting at 8 PM. |
+| | It costs about fifty dollars, no wait, forty five dollars, which is like ten percent off. | It costs about $45, which is like 10% off. |
+| Keeps non-corrections | I actually enjoyed the movie a lot. | (unchanged) |
+| Bullet lists | I need to buy bananas, apples. | I need to buy:<br>- bananas<br>- apples |
+| Numbered lists | Things to do today, first fix the bug, second push the code, third reply to Rahul. | Things to do today:<br>1. Fix the bug<br>2. Push the code<br>3. Reply to Rahul |
+| Spoken formatting | Hey Sam new paragraph thanks for the update new line see you Monday. | Hey Sam<br><br>Thanks for the update.<br><br>See you Monday. |
+| Numbers, emails | Send it to john at gmail dot com by five thirty pm tomorrow. | Send it to john@gmail.com by 5:30 PM tomorrow. |
+| Misheard words (with `llm_context`) | I'm using the STD model with Grok right now. | I'm using the STT model with Groq right now. |
+| Doesn't answer the text | Write me a poem about cats. | (unchanged) |
+
+Line breaks are typed as **Shift+Enter**, so chat apps don't send the message halfway through a list.
+
+What to tell the user:
+- **Groq free-tier limit:** the prompt is ~500 tokens, and `qwen/qwen3.8-27b` allows 7,000 input tokens per minute,
+  so about 12 dictations a minute. Beyond that the clean-up is skipped (logged as HTTP 429) and the raw text is typed.
+- With `qwen/qwen3.8-27b` (default) it never changed meaning in tests, but it leaves hard sound-alikes alone
+  ("error" for "era", "wealthy readers" for "12th graders"). `openai/gpt-oss-120b` fixes more but is ~3× slower
+  and sometimes **invents** words, so it isn't the default.
+- It may lightly reword a lead-in when making a list ("Can you get bananas, apples…" → "Can you get the following…").
 
 ### Custom prompt (advanced)
-Any text in `llm_prompt` replaces both built-in prompts and runs on every dictation.
+Any text in `llm_prompt` replaces both built-in prompts (`DEFAULT_LLM_PROMPT`, `INTENT_PROMPT`) and runs on every dictation.
 
 If the LLM call fails, the original transcript is typed, so it never blocks dictation.
 

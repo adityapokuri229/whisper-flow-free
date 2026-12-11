@@ -185,7 +185,13 @@ class WhisperFlowApp:
     def type_text(self, text: str):
         """Type the text as keystrokes into whatever is focused (no clipboard)."""
         self._wait_for_modifiers_up()
-        self.typer.type(text)
+        # Line breaks are typed as Shift+Enter so chat apps don't send mid-message.
+        for i, line in enumerate(text.split("\n")):
+            if i:
+                with self.typer.pressed(keyboard.Key.shift):
+                    self.typer.tap(keyboard.Key.enter)
+            if line:
+                self.typer.type(line)
 
     def start_hotkey_listener(self):
         ctrl_keys = {keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r}

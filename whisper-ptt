@@ -31,6 +31,7 @@ CFG = core.load_config(
 MODEL_PATH = os.path.expanduser(CFG["model_path"])
 SAMPLE_RATE = core.SAMPLE_RATE
 BAR_COUNT = CFG["bar_count"]
+KEY_LEFTSHIFT, KEY_ENTER = 42, 28  # Linux input keycodes for ydotool
 
 
 class WaveformPill(Gtk.Window):
@@ -243,12 +244,25 @@ class PushToTalkApp:
         deadline = time.monotonic() + 1.5
         while self.mods_down and time.monotonic() < deadline:
             time.sleep(0.02)  # wait until Ctrl/Shift are physically released
-        r = subprocess.run(
-            ["ydotool", "type", "--key-delay", "2", "--key-hold", "1", "--", text],
-            capture_output=True,
-            text=True,
-        )
-        core.log(f"typed ({len(text)} chars)" if r.returncode == 0 else f"ydotool failed: {r.stderr.strip()}")
+        # Line breaks (lists, paragraphs) are typed as Shift+Enter: a plain Enter
+        # would send the message halfway through in chat apps.
+        for i, line in enumerate(text.split("\n")):
+            if i:
+                subprocess.run(
+                    ["ydotool", "key", f"{KEY_LEFTSHIFT}:1", f"{KEY_ENTER}:1", f"{KEY_ENTER}:0", f"{KEY_LEFTSHIFT}:0"],
+                    capture_output=True,
+                )
+            if not line:
+                continue
+            r = subprocess.run(
+                ["ydotool", "type", "--key-delay", "2", "--key-hold", "1", "--", line],
+                capture_output=True,
+                text=True,
+            )
+            if r.returncode != 0:
+                core.log(f"ydotool failed: {r.stderr.strip()}")
+                return
+        core.log(f"typed ({len(text)} chars)")
 
     def watch_keys(self):
         devices = [evdev.InputDevice(p) for p in evdev.list_devices()]
