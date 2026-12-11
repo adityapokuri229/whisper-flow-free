@@ -44,14 +44,14 @@ Ask these, in order. Defaults are in **bold**; recommend them if the user is uns
    | `small` (multilingual) | ~490 MB | same as small.en | non-English/mixed speech; needs `-l auto` (see Customising) |
 5. **How do you usually talk: plain English, slang, or mixing languages (e.g. Hinglish)? Which languages?**
    If not plain English, set `whisper_prompt` to a short example of their style (step 4).
-6. Clean-up (needs Groq). **Light clean-up is on by default:** it removes um/uh/ah and accidental repeats and only
-   runs when there's one to remove (~0.1 s then, otherwise no delay). Tell the user, and set `"use_llm": false`
-   only if they don't want it. Then ask:
-   **"Do you also want intent correction (Wispr Flow-style)? An LLM rewrites each dictation into what you meant:
-   it applies corrections like '7 pm, sorry, 8 pm' → '8 PM', turns spoken lists into numbered lists, formats
-   times, money and emails, handles 'new line', and fixes misheard words. It adds ~0.15–0.3 s to every dictation."**
-   (**No** by default.) If yes, set `"intent_correction": true` and ask **"What do you usually talk about?"** to fill
-   `llm_context` (e.g. `"the speaker is a developer working with Groq, Python and AI agents."`).
+6. Clean-up (needs Groq). **Intent correction is on by default** (Wispr Flow-style): an LLM rewrites each
+   dictation into what the user meant: it applies corrections like '7 pm, sorry, 8 pm' → '8 PM', turns spoken
+   lists into numbered lists, formats times, money and emails, handles 'new line', removes fillers and fixes
+   misheard words. It adds ~0.15–0.3 s to every dictation. Tell the user, then ask:
+   **"What do you usually talk about?"** and put the answer in `llm_context`
+   (e.g. `"the speaker is a developer working with Groq, Python and AI agents."`).
+   Then ask **"Do you want to keep it, or switch to light clean-up only (just removes um/uh, no delay on clean
+   sentences), or turn clean-up off?"** Light only: `"intent_correction": false`. Off: `"use_llm": false`.
 7. **Start automatically on login?** (**Yes** on Linux via systemd.)
 8. Optional: different hotkey, pill position/size? (Defaults are fine for most people.)
 
@@ -117,7 +117,7 @@ All keys:
 | `threads` | `8` | CPU threads for the local model. |
 | `whisper_prompt` | `""` | Short example of how the user talks: slang, spelling, language mix (step 4). |
 | `use_llm` | `true` | LLM clean-up on/off (needs Groq). On by default = light clean-up (fillers/repeats only). |
-| `intent_correction` | `false` | Opt-in Wispr Flow-style rewrite on every dictation (corrections, lists, formatting, misheard words). |
+| `intent_correction` | `true` | Wispr Flow-style rewrite on every dictation (corrections, lists, formatting, misheard words). `false` = light clean-up only. |
 | `llm_context` | `""` | What the user talks about; helps `intent_correction` pick the right word. |
 | `llm_prompt` | `""` | Advanced: a custom prompt that replaces both built-in prompts and runs every dictation. |
 | `llm_model` | `qwen/qwen3.8-27b` | Groq chat model for clean-up. If Groq retires it, pick another from `GET /openai/v1/models`. |
@@ -151,12 +151,12 @@ only understand English, so mixed speech offline needs the multilingual `small` 
 
 There are two levels, both using `llm_model` (default `qwen/qwen3.8-27b`) on Groq:
 
-### 1. Light clean-up: on by default (`"use_llm": true`)
+### 1. Light clean-up (`"use_llm": true`, `"intent_correction": false`)
 - Removes filler sounds (um, uh, ah, er, hmm) and accidental repeats ("the the", "can you, can you").
 - Fixes capitals and commas around what it removed; keeps every other word, slang and Hinglish; never answers or
   translates the text.
 - The LLM is **only called when the transcript contains a filler or repeat**, so clean transcripts get no extra
-  delay; when it runs it takes ~0.1–0.2 s. Turn it off with `"use_llm": false`.
+  delay; when it runs it takes ~0.1–0.2 s. For users who want speed over Wispr Flow-style formatting.
 
 | Whisper output | Typed |
 |---|---|
@@ -165,7 +165,7 @@ There are two levels, both using `llm_model` (default `qwen/qwen3.8-27b`) on Gro
 | Ah, kal ka plan cancel ho gaya, um, but I'll come. | Kal ka plan cancel ho gaya, but I'll come. |
 | Hmm, write me a poem about cats. | Write me a poem about cats. |
 
-### 2. Intent correction: opt-in (`"intent_correction": true`)
+### 2. Intent correction: on by default (`"intent_correction": true`)
 Wispr Flow-style: runs on **every** dictation (~0.15–0.3 s) and returns what the speaker meant. Built-in prompt:
 `INTENT_PROMPT` in `whisper_core.py`. Set `llm_context` to what the user talks about.
 

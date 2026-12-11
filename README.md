@@ -3,7 +3,7 @@
 
 # Whisper Flow Free
 
-A minimal push-to-talk voice dictation app powered by **Groq's `whisper-large-v3-turbo`** (~200–400ms latency, free daily tier), with a light LLM clean-up that removes filler sounds (um, uh, ah) and optional Wispr Flow-style intent correction.
+A minimal push-to-talk voice dictation app powered by **Groq's `whisper-large-v3-turbo`** (~200–400ms latency, free daily tier), with a light LLM clean-up that removes filler sounds (um, uh, ah) and Wispr Flow-style intent correction (on by default).
 
 Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green dot and smooth 60 FPS middle-out waveform appears at the top-left of your screen. Release the keys to transcribe and auto-type directly into the focused input.
 
@@ -16,13 +16,13 @@ Hold **`Ctrl + Shift`** anywhere to speak—a compact floating pill with a green
   (e.g. "nah" instead of "no", Hinglish in Roman script). Tested example:
   `"Casual Gen Z texting, Hinglish in Roman script. Nah bro, ngl that's lowkey mid, fr. Yeah, I'm gonna dip, kal ka plan cancel ho gaya lol."`
   See [AGENTS.md](AGENTS.md#step-4-language-and-style-whisper_prompt).
-- **Light clean-up (on by default)**: removes filler sounds (um, uh, ah) and accidental repeated words, and
-  leaves everything else as you said it. The LLM (`qwen/qwen3.8-27b`) only runs when there's a filler to remove,
-  so clean sentences have no extra delay. Turn off with `"use_llm": false`.
-- **Intent correction (opt-in, `"intent_correction": true`)**: Wispr Flow-style. Applies your corrections
+- **Light clean-up (`"intent_correction": false`)**: a faster alternative that only removes filler sounds
+  (um, uh, ah) and accidental repeated words. The LLM only runs when there's a filler to remove, so clean sentences
+  have no extra delay. Turn all clean-up off with `"use_llm": false`.
+- **Intent correction (on by default, `"intent_correction": true`)**: Wispr Flow-style. Applies your corrections
   ("7 pm, sorry, 8 pm" → "8 PM"), turns spoken lists into numbered lists, formats times/money/emails, handles
   "new line", and fixes misheard words using `llm_context`. Adds ~0.15–0.3 s to every dictation.
-  See [AGENTS.md](AGENTS.md#2-intent-correction-opt-in-intent_correction-true).
+  See [AGENTS.md](AGENTS.md#2-intent-correction-on-by-default-intent_correction-true).
 - **Push-to-talk (`Ctrl + Shift`)**: hold to record, release to **type directly into the focused field**.
   The clipboard is never used; if nothing is focused, nothing is typed.
 - **Minimal top-left waveform pill**: always-on-top overlay with a 60 FPS waveform; a red dot means an error.
@@ -73,7 +73,7 @@ Configured in `~/.config/whisper-ptt/config.json` (on Windows: `%USERPROFILE%\.c
   "model_path": "~/whisper.cpp/models/ggml-small.en.bin",
   "whisper_prompt": "",
   "use_llm": true,
-  "intent_correction": false,
+  "intent_correction": true,
   "llm_context": "",
   "llm_prompt": ""
 }

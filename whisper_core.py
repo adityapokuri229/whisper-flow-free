@@ -27,7 +27,7 @@ BASE_CONFIG = {
     "bar_count": 8,
     "groq_api_key": "",
     "use_llm": True,
-    "intent_correction": False,
+    "intent_correction": True,
     "llm_context": "",
     "llm_prompt": "",
     "llm_model": "qwen/qwen3.8-27b",
