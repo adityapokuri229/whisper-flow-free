@@ -112,6 +112,7 @@ class WhisperFlowApp:
         self.pill = WaveformPill(root)
         self.typer = keyboard.Controller()
         self.recording = False
+        self.capturing = False
         self.pcm_chunks = []
         self.chunk_idx = 0
         self.stream = None
@@ -120,9 +121,10 @@ class WhisperFlowApp:
 
     def start_recording(self):
         with self.lock:
-            if self.recording:
-                return
+            if self.recording or self.capturing:
+                return  # still finishing the previous recording
             self.recording = True
+            self.capturing = True
             self.pcm_chunks = []
             self.chunk_idx = 0
 
@@ -138,7 +140,7 @@ class WhisperFlowApp:
         self.stream.start()
 
     def _audio_cb(self, indata, _frames, _time, _status):
-        if not self.recording:
+        if not self.capturing:
             return
         self.chunk_idx += 1
         if self.chunk_idx <= WARMUP_BLOCKS:
@@ -155,6 +157,9 @@ class WhisperFlowApp:
                 return
             self.recording = False
 
+        # Keep capturing briefly after release so the last word isn't clipped.
+        time.sleep(core.TAIL_S)
+        self.capturing = False
         self.root.after(0, self.pill.hide)
         if self.stream:
             self.stream.stop()

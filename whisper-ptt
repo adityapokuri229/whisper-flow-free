@@ -142,22 +142,26 @@ class PushToTalkApp:
         self.pill = WaveformPill()
         self.recording = False
         self.rec_proc = None
+        self.rec_thread = None
+        self.capturing = False
         self.pcm_chunks = []
         self.lock = threading.Lock()
         self.mods_down = set()
 
     def start_recording(self):
         with self.lock:
-            if self.recording:
-                return
+            if self.recording or self.capturing:
+                return  # still finishing the previous recording
             self.recording = True
+            self.capturing = True
             self.pcm_chunks = []
         core.log("recording")
 
         core.warm_connections(CFG)
         GLib.idle_add(self.pill.reset)
         GLib.idle_add(self.pill.show_all)
-        threading.Thread(target=self._record_loop, daemon=True).start()
+        self.rec_thread = threading.Thread(target=self._record_loop, daemon=True)
+        self.rec_thread.start()
 
     def _record_loop(self):
         self.rec_proc = subprocess.Popen(
@@ -174,7 +178,7 @@ class PushToTalkApp:
         )
         chunk_bytes = 640  # 320 samples (20ms)
         chunk_idx = 0
-        while self.recording and self.rec_proc.poll() is None:
+        while self.capturing and self.rec_proc.poll() is None:
             data = self.rec_proc.stdout.read(chunk_bytes)
             if not data:
                 break
@@ -208,11 +212,16 @@ class PushToTalkApp:
                 return
             self.recording = False
 
+        # Keep capturing briefly after release so the last word isn't clipped.
+        time.sleep(core.TAIL_S)
+        self.capturing = False
         GLib.idle_add(self.pill.hide)
 
         if self.rec_proc and self.rec_proc.poll() is None:
             self.rec_proc.terminate()
             self.rec_proc.wait(timeout=2)
+        if self.rec_thread:
+            self.rec_thread.join(timeout=1)
 
         pcm = b"".join(self.pcm_chunks)
         try:

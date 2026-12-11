@@ -35,6 +35,8 @@ BASE_CONFIG = {
 }
 
 MIN_DURATION_S = 0.25
+TAIL_S = 0.3  # keep recording this long after the hotkey is released
+PAD_S = 0.5  # silence appended before transcription; Whisper drops words at an abrupt end
 SILENCE_RMS = 300
 HALLUCINATIONS = {"thank you", "thank you very much", "thanks for watching", "you"}
 
@@ -298,7 +300,7 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
     if not should_transcribe(pcm):
         log(f"skipped: {secs:.1f}s, rms {rms(pcm):.0f} (too short or silent)")
         return ""
-    wav = to_wav(pcm)
+    wav = to_wav(pcm + b"\0\0" * int(SAMPLE_RATE * PAD_S))
     t0 = time.monotonic()
     groq_key = cfg.get("groq_api_key", "").strip()
     if cfg.get("force_local") and local_fallback:
