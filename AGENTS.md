@@ -174,8 +174,8 @@ Wispr Flow-style: runs on **every** dictation (~0.15–0.3 s) and returns what t
 | Self-correction ("backtrack") | Let's have the meeting at 7pm, sorry, 8pm. | Let's have the meeting at 8 PM. |
 | | It costs about fifty dollars, no wait, forty five dollars, which is like ten percent off. | It costs about $45, which is like 10% off. |
 | Keeps non-corrections | I actually enjoyed the movie a lot. | (unchanged) |
-| Lists (always numbered) | I need to buy bananas, apples. | I need to buy:<br>1. Bananas<br>2. Apples |
-| Numbered lists | Things to do today, first fix the bug, second push the code, third reply to Rahul. | Things to do today:<br>1. Fix the bug<br>2. Push the code<br>3. Reply to Rahul |
+| Lists (always numbered) | I need to buy bananas, apples. | I need to buy:<br>1) Bananas<br>2) Apples |
+| Numbered lists | Things to do today, first fix the bug, second push the code, third reply to Rahul. | Things to do today:<br>1) Fix the bug<br>2) Push the code<br>3) Reply to Rahul |
 | Spoken formatting | Hey Sam new paragraph thanks for the update new line see you Monday. | Hey Sam<br><br>Thanks for the update.<br><br>See you Monday. |
 | Numbers, emails | Send it to john at gmail dot com by five thirty pm tomorrow. | Send it to john@gmail.com by 5:30 PM tomorrow. |
 | Misheard words (with `llm_context`) | I'm using the STD model with Grok right now. | I'm using the STT model with Groq right now. |
@@ -183,8 +183,8 @@ Wispr Flow-style: runs on **every** dictation (~0.15–0.3 s) and returns what t
 
 Line breaks are typed as **Shift+Enter**, so chat apps don't send the message halfway through a list.
 
-Lists are always numbered (`1. `, `2. `, …), never `- ` dashes: some rich-text apps turn `- ` into their own bullets,
-which showed as "• - bananas".
+Lists are always numbered as `1) `, `2) `, …: rich-text apps such as Google Chat turn a typed `- ` or `1. ` into
+their own list and continue it on every new line, which showed as "• - bananas" and "2. 2. Chalk".
 
 What to tell the user:
 - **Groq free-tier limit:** the prompt is ~500 tokens, and `qwen/qwen3.8-27b` allows 7,000 input tokens per minute,
