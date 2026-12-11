@@ -29,6 +29,7 @@ BASE_CONFIG = {
     "groq_api_key": "",
     "use_llm": False,
     "llm_prompt": "",
+    "llm_model": "qwen/qwen3.8-27b",
     "hotkey_hold_ms": 150,
     "force_local": False,
     "whisper_prompt": "",
@@ -220,11 +221,11 @@ def deepgram_transcribe(wav: bytes, key: str) -> str:
     )
 
 
-def llm_cleanup(text: str, key: str, prompt: str) -> str:
+def llm_cleanup(text: str, key: str, prompt: str, model: str = "qwen/qwen3.8-27b") -> str:
     """Optional post-processing; returns the original text on any failure."""
     body = json.dumps(
         {
-            "model": "llama-3.1-8b-instant",
+            "model": model,
             "temperature": 0,
             "messages": [
                 {"role": "system", "content": prompt},
@@ -247,8 +248,10 @@ def llm_cleanup(text: str, key: str, prompt: str) -> str:
             .get("content", "")
             .strip()
         )
-    except (TranscriptionError, ValueError):
+    except (TranscriptionError, ValueError) as e:
+        log(f"LLM clean-up failed, typing raw transcript: {e}")
         return text
+    cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.S).strip()
     return cleaned or text
 
 
@@ -334,7 +337,8 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
     text = _drop_echo(filter_text(text, pcm), cfg)
     prompt = cfg.get("llm_prompt", "").strip()
     if text and groq_key and cfg.get("use_llm") and prompt:
-        text = llm_cleanup(text, groq_key, prompt)
+        text = llm_cleanup(text, groq_key, prompt, cfg.get("llm_model") or "qwen/qwen3.8-27b")
+        log(f"LLM clean-up: {text!r}")
     return text
 
 

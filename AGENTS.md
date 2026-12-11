@@ -110,6 +110,7 @@ All keys:
 | `threads` | `8` | CPU threads for the local model. |
 | `whisper_prompt` | `""` | Short example of how the user talks: slang, spelling, language mix (step 4). |
 | `use_llm` / `llm_prompt` | `false` / `""` | Optional LLM post-processing (needs Groq). |
+| `llm_model` | `qwen/qwen3.8-27b` | Groq chat model for clean-up. If Groq retires it, pick another from `GET /openai/v1/models`. |
 | `hotkey_hold_ms` | `150` | How long Ctrl+Shift must be held before recording. |
 | `x`, `y`, `width`, `height`, `bar_count` | `36, 48, 88, 26, 8` | Pill position/size. |
 | `deepgram_api_key` | `""` | Alternative cloud engine (Linux only), used if no Groq key. |
@@ -139,12 +140,13 @@ only understand English, so mixed speech offline needs the multilingual `small` 
 
 ## LLM post-processing: is it needed?
 
-**Default: off.** Groq Whisper already adds punctuation and capitals. An LLM step adds ~0.3–1 s per dictation and,
+**Default: off.** Groq Whisper already adds punctuation and capitals. An LLM step adds ~0.2–0.4 s per dictation and,
 with mixed languages, may "fix" Hinglish into English. Offer it only if the user wants Wispr-Flow-style extras:
 
 - removing fillers ("um", "like", "you know"),
 - applying self-corrections ("at 3, no, at 4" → "at 4"),
-- turning spoken lists into bullet points.
+- turning spoken lists into bullet points,
+- fixing misheard Hinglish (tested: "mein aaj aajha honga" → "main aaj aaunga").
 
 Suggested prompt (`"use_llm": true`):
 ```
