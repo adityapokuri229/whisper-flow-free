@@ -10,7 +10,6 @@ import socket
 import sys
 import threading
 import time
-import urllib.parse
 import uuid
 import wave
 
@@ -161,7 +160,6 @@ class _KeepAliveClient:
 
 
 GROQ = _KeepAliveClient("api.groq.com")
-DEEPGRAM = _KeepAliveClient("api.deepgram.com")
 
 
 def groq_transcribe(wav: bytes, key: str, prompt: str = "") -> str:
@@ -198,27 +196,6 @@ def groq_transcribe(wav: bytes, key: str, prompt: str = "") -> str:
         timeout=15,
     )
     return data.decode("utf-8").strip()
-
-
-def deepgram_transcribe(wav: bytes, key: str) -> str:
-    query = urllib.parse.urlencode(
-        {"model": "nova-2", "smart_format": "true", "punctuate": "true"}
-    )
-    data = DEEPGRAM.request(
-        "POST",
-        f"/v1/listen?{query}",
-        wav,
-        {"Authorization": f"Token {key}", "Content-Type": "audio/wav"},
-        timeout=15,
-    )
-    payload = json.loads(data.decode("utf-8"))
-    return (
-        payload.get("results", {})
-        .get("channels", [{}])[0]
-        .get("alternatives", [{}])[0]
-        .get("transcript", "")
-        .strip()
-    )
 
 
 DEFAULT_LLM_PROMPT = (
@@ -324,7 +301,6 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
     wav = to_wav(pcm)
     t0 = time.monotonic()
     groq_key = cfg.get("groq_api_key", "").strip()
-    dg_key = cfg.get("deepgram_api_key", "").strip()
     if cfg.get("force_local") and local_fallback:
         log("force_local is on; using local model")
         text = local_fallback(wav)
@@ -334,8 +310,6 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
     try:
         if groq_key:
             text = groq_transcribe(wav, groq_key, cfg.get("whisper_prompt", "").strip())
-        elif dg_key:
-            text = deepgram_transcribe(wav, dg_key)
         else:
             raise TranscriptionError(f"No API key set in {CONFIG_PATH}")
     except OfflineError as e:
@@ -365,8 +339,6 @@ def warm_connections(cfg: dict):
     """Pre-open the HTTPS connection while the user is still speaking."""
     if cfg.get("groq_api_key", "").strip():
         threading.Thread(target=GROQ.warm, daemon=True).start()
-    elif cfg.get("deepgram_api_key", "").strip():
-        threading.Thread(target=DEEPGRAM.warm, daemon=True).start()
 
 
 class HoldHotkey:

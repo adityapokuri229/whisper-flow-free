@@ -116,7 +116,6 @@ All keys:
 | `llm_model` | `qwen/qwen3.8-27b` | Groq chat model for clean-up. If Groq retires it, pick another from `GET /openai/v1/models`. |
 | `hotkey_hold_ms` | `150` | How long Ctrl+Shift must be held before recording. |
 | `x`, `y`, `width`, `height`, `bar_count` | `36, 48, 88, 26, 8` | Pill position/size. |
-| `deepgram_api_key` | `""` | Alternative cloud engine (Linux only), used if no Groq key. |
 
 ## Step 4: Language and style (`whisper_prompt`)
 
@@ -196,7 +195,7 @@ If the LLM call fails, the original transcript is typed, so it never blocks dict
 ## Customising
 
 The code is small on purpose; edit it directly:
-- `whisper_core.py`: shared pipeline (config, silence gate, Groq/Deepgram, offline fallback, LLM, hotkey timing).
+- `whisper_core.py`: shared pipeline (config, silence gate, Groq, offline fallback, LLM, hotkey timing).
 - `whisper-ptt`: Linux app (evdev hotkey, GTK pill, `parecord`, `ydotool type`, local `whisper-cli`).
   For the multilingual local model, add `"-l", "auto"` to the `whisper-cli` command in `_local_whisper`.
 - `whisper_flow_free.py`: cross-platform app (pynput hotkey/typing, Tk pill, sounddevice).
