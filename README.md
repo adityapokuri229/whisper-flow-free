@@ -49,7 +49,7 @@ Uses `evdev`, `parecord`, `GTK3` (via XWayland for top-left placement), and `ydo
 
 1. **Install dependencies & permissions** (Fedora):
    ```bash
-   sudo dnf install -y ydotool python3-gobject
+   sudo dnf install -y ydotool python3-gobject wl-clipboard
    sudo usermod -aG input $USER
    echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/80-uinput.rules
    sudo udevadm control --reload-rules && sudo chgrp input /dev/uinput && sudo chmod 0660 /dev/uinput
@@ -102,7 +102,10 @@ Uses `evdev`, `parecord`, `GTK3` (via XWayland for top-left placement), and `ydo
 
 ## Usage
 - **Hold `Ctrl + Shift`**: Speak into your mic (top-left waveform pill appears).
-- **Release `Ctrl + Shift`**: Transcribes and types directly into the active field.
+- **Release `Ctrl + Shift`**: Transcribes and pastes the text into the active field (your clipboard is restored afterwards).
+- Recording starts only after holding the keys for `hotkey_hold_ms` (default 150 ms) with no other key pressed, so shortcuts like `Ctrl + Shift + T` don't trigger it.
+- A **red dot** means transcription failed (no API key, network error, etc.); details are printed to the terminal.
+- `whisper-dictate` reads its local model path from the `WHISPER_MODEL` environment variable; `whisper-ptt` uses `model_path` in the config.
 
 ## License
 MIT

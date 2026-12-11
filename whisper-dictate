@@ -3,7 +3,7 @@ set -euo pipefail
 
 PID_FILE="/tmp/whisper-dictate.pid"
 AUDIO_FILE="/tmp/whisper-dictate.wav"
-MODEL="/home/adityapokuri/whisper.cpp/models/ggml-base.en.bin"
+MODEL="${WHISPER_MODEL:-$HOME/whisper.cpp/models/ggml-base.en.bin}"
 
 if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
     # Stop recording

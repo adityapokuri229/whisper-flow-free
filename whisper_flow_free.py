@@ -1,49 +1,29 @@
 #!/usr/bin/env python3
 """Whisper Flow Free — Cross-platform push-to-talk (Ctrl+Shift) dictation."""
 
-import json
-import math
-import os
-import struct
+import sys
 import threading
+import time
 import tkinter as tk
-import urllib.request
-import wave
 
-from pynput import keyboard
+import numpy as np
+import pyperclip
 import sounddevice as sd
+from pynput import keyboard
 
-CONFIG_PATH = os.path.expanduser("~/.config/whisper-ptt/config.json")
-DEFAULT_CONFIG = {
-    "x": 36,
-    "y": 48,
-    "width": 88,
-    "height": 26,
-    "bar_count": 8,
-    "groq_api_key": "",
-    "use_llm": False,
-    "llm_prompt": "",
-}
-AUDIO_WAV = os.path.join(os.path.expanduser("~"), ".whisper_flow_tmp.wav")
-SAMPLE_RATE = 16000
+import whisper_core as core
 
-
-def load_config():
-    if os.path.exists(CONFIG_PATH):
-        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-            return {**DEFAULT_CONFIG, **json.load(f)}
-    os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
-    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-        json.dump(DEFAULT_CONFIG, f, indent=2)
-    return dict(DEFAULT_CONFIG)
-
-
-CFG = load_config()
+CFG = core.load_config()
 BAR_COUNT = CFG["bar_count"]
+WARMUP_BLOCKS = 12  # ignore the first 240ms (mic-open click)
+PASTE_MOD = keyboard.Key.cmd if sys.platform == "darwin" else keyboard.Key.ctrl
 
 
 class WaveformPill:
-    """Minimal top-left always-on-top pill with green dot and 60 FPS waveform."""
+    """Minimal top-left always-on-top pill with status dot and 60 FPS waveform.
+
+    All methods must be called on the Tk main thread.
+    """
 
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -59,25 +39,35 @@ class WaveformPill:
         )
         self.canvas.pack()
 
-        self.target_bars = [0.12] * BAR_COUNT
-        self.display_bars = [0.12] * BAR_COUNT
-        self.smooth_level = 0.12
-        self.tick = 0
+        self.dot_color = "#22c55e"
         self.visible = False
+        self._reset_bars()
         self.root.withdraw()
         self._animate()
 
-    def show(self):
+    def _reset_bars(self):
         self.target_bars = [0.12] * BAR_COUNT
         self.display_bars = [0.12] * BAR_COUNT
         self.smooth_level = 0.12
         self.tick = 0
+
+    def show(self):
+        self._reset_bars()
+        self.dot_color = "#22c55e"
         self.visible = True
         self.root.deiconify()
 
     def hide(self):
         self.visible = False
         self.root.withdraw()
+
+    def flash_error(self):
+        """Show a red dot for 1.5s to signal a failed transcription."""
+        self._reset_bars()
+        self.dot_color = "#ef4444"
+        self.visible = True
+        self.root.deiconify()
+        self.root.after(1500, self.hide)
 
     def update_level(self, level: float):
         target = max(0.12, min(1.0, level))
@@ -96,19 +86,15 @@ class WaveformPill:
     def _animate(self):
         if self.visible:
             for i in range(BAR_COUNT):
-                self.display_bars[i] += (
-                    self.target_bars[i] - self.display_bars[i]
-                ) * 0.22
+                self.display_bars[i] += (self.target_bars[i] - self.display_bars[i]) * 0.22
             self._draw()
         self.root.after(16, self._animate)
 
     def _draw(self):
         self.canvas.delete("all")
-        # Green indicator dot
         cy = self.h / 2
-        self.canvas.create_oval(9, cy - 3.5, 16, cy + 3.5, fill="#22c55e", outline="")
+        self.canvas.create_oval(9, cy - 3.5, 16, cy + 3.5, fill=self.dot_color, outline="")
 
-        # Middle-spread waveform bars
         start_x = 24
         bar_w = 2.5
         gap = 4.5
@@ -119,9 +105,7 @@ class WaveformPill:
             bh = max(3.0, val * max_bar_h * weight)
             x = start_x + i * (bar_w + gap)
             y = (self.h - bh) / 2.0
-            self.canvas.create_rectangle(
-                x, y, x + bar_w, y + bh, fill="#f2f2f7", outline=""
-            )
+            self.canvas.create_rectangle(x, y, x + bar_w, y + bh, fill="#f2f2f7", outline="")
 
 
 class WhisperFlowApp:
@@ -134,6 +118,7 @@ class WhisperFlowApp:
         self.chunk_idx = 0
         self.stream = None
         self.lock = threading.Lock()
+        self.held = set()
 
     def start_recording(self):
         with self.lock:
@@ -143,9 +128,10 @@ class WhisperFlowApp:
             self.pcm_chunks = []
             self.chunk_idx = 0
 
+        core.warm_connections(CFG)
         self.root.after(0, self.pill.show)
         self.stream = sd.RawInputStream(
-            samplerate=SAMPLE_RATE,
+            samplerate=core.SAMPLE_RATE,
             channels=1,
             dtype="int16",
             blocksize=320,
@@ -157,13 +143,13 @@ class WhisperFlowApp:
         if not self.recording:
             return
         self.chunk_idx += 1
-        if self.chunk_idx <= 12:
+        if self.chunk_idx <= WARMUP_BLOCKS:
             return
         data = bytes(indata)
         self.pcm_chunks.append(data)
-        samples = struct.unpack(f"<{len(data) // 2}h", data)
-        rms = math.sqrt(sum(s * s for s in samples) / max(1, len(samples)))
-        self.pill.update_level(min(1.0, rms / 1500.0))
+        level = min(1.0, core.rms(data) / 1500.0)
+        # Tk is not thread-safe: hand the update to the main loop.
+        self.root.after(0, self.pill.update_level, level)
 
     def stop_and_transcribe(self):
         with self.lock:
@@ -177,120 +163,67 @@ class WhisperFlowApp:
             self.stream.close()
             self.stream = None
 
-        pcm_data = b"".join(self.pcm_chunks)
-        if len(pcm_data) < SAMPLE_RATE * 2 * 0.25:
+        pcm = b"".join(self.pcm_chunks)
+        try:
+            text = core.transcribe(pcm, CFG)
+        except core.TranscriptionError as e:
+            print(f"[whisper-flow] {e}", file=sys.stderr, flush=True)
+            self.root.after(0, self.pill.flash_error)
             return
+        if text:
+            self.paste(text)
 
-        all_samples = struct.unpack(f"<{len(pcm_data) // 2}h", pcm_data)
-        overall_rms = math.sqrt(
-            sum(s * s for s in all_samples) / max(1, len(all_samples))
-        )
-        if overall_rms < 300:
+    def _wait_for_modifiers_up(self, timeout=1.5):
+        """Avoid pasting while Shift is still held (Ctrl+Shift+V means something else)."""
+        deadline = time.monotonic() + timeout
+        while self.held and time.monotonic() < deadline:
+            time.sleep(0.02)
+
+    def paste(self, text: str):
+        """Paste via clipboard (fast, layout/Unicode-safe), then restore the clipboard."""
+        self._wait_for_modifiers_up()
+        try:
+            previous = pyperclip.paste()
+            pyperclip.copy(text)
+        except pyperclip.PyperclipException:
+            self.typer.type(text)  # no clipboard backend available
             return
-
-        with wave.open(AUDIO_WAV, "wb") as wf:
-            wf.setnchannels(1)
-            wf.setsampwidth(2)
-            wf.setframerate(SAMPLE_RATE)
-            wf.writeframes(pcm_data)
-
-        groq_key = CFG.get("groq_api_key", "").strip()
-        if not groq_key:
-            return
-
-        with open(AUDIO_WAV, "rb") as f:
-            audio_bytes = f.read()
-
-        boundary = "----WhisperFlowBoundary7MA4YWxkTrZu0gW"
-        body = (
-            f"--{boundary}\r\n"
-            f'Content-Disposition: form-data; name="file"; filename="audio.wav"\r\n'
-            f"Content-Type: audio/wav\r\n\r\n"
-        ).encode("utf-8") + audio_bytes + (
-            f"\r\n--{boundary}\r\n"
-            f'Content-Disposition: form-data; name="model"\r\n\r\n'
-            f"whisper-large-v3-turbo\r\n"
-            f"--{boundary}\r\n"
-            f'Content-Disposition: form-data; name="response_format"\r\n\r\n'
-            f"text\r\n"
-            f"--{boundary}--\r\n"
-        ).encode("utf-8")
-
-        req = urllib.request.Request(
-            "https://api.groq.com/openai/v1/audio/transcriptions",
-            data=body,
-            headers={
-                "Authorization": f"Bearer {groq_key}",
-                "Content-Type": f"multipart/form-data; boundary={boundary}",
-                "User-Agent": "curl/8.0",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            text = resp.read().decode("utf-8").strip()
-
-        if not text or not any(c.isalnum() for c in text):
-            return
-        if (overall_rms < 800 or len(pcm_data) < SAMPLE_RATE * 2 * 1.8) and text.lower().strip(".!? ") in (
-            "thank you",
-            "thank you very much",
-            "thanks for watching",
-            "you",
-        ):
-            return
-
-        llm_prompt = CFG.get("llm_prompt", "").strip()
-        if CFG.get("use_llm", False) and llm_prompt:
-            try:
-                chat_body = json.dumps(
-                    {
-                        "model": "llama-3.1-8b-instant",
-                        "temperature": 0,
-                        "messages": [
-                            {"role": "system", "content": llm_prompt},
-                            {"role": "user", "content": text},
-                        ],
-                    }
-                ).encode("utf-8")
-            chat_req = urllib.request.Request(
-                "https://api.groq.com/openai/v1/chat/completions",
-                data=chat_body,
-                headers={
-                    "Authorization": f"Bearer {groq_key}",
-                    "Content-Type": "application/json",
-                    "User-Agent": "curl/8.0",
-                },
-                method="POST",
-            )
-            with urllib.request.urlopen(chat_req, timeout=8) as resp:
-                chat_data = json.loads(resp.read().decode("utf-8"))
-            cleaned = (
-                chat_data.get("choices", [{}])[0]
-                .get("message", {})
-                .get("content", "")
-                .strip()
-            )
-            if cleaned:
-                text = cleaned
-        except Exception:
+        with self.typer.pressed(PASTE_MOD):
+            self.typer.tap("v")
+        time.sleep(0.3)  # let the target app read the clipboard first
+        try:
+            pyperclip.copy(previous)
+        except pyperclip.PyperclipException:
             pass
 
-        self.typer.type(text)
-
     def start_hotkey_listener(self):
-        pressed = set()
         ctrl_keys = {keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r}
         shift_keys = {keyboard.Key.shift, keyboard.Key.shift_l, keyboard.Key.shift_r}
+        hotkey = core.HoldHotkey(
+            CFG["hotkey_hold_ms"],
+            on_start=self.start_recording,
+            on_stop=lambda: threading.Thread(target=self.stop_and_transcribe, daemon=True).start(),
+        )
+        held = self.held
+
+        def kind(key):
+            if key in ctrl_keys:
+                return "ctrl"
+            if key in shift_keys:
+                return "shift"
+            return "other"
 
         def on_press(key):
-            pressed.add(key)
-            if (pressed & ctrl_keys) and (pressed & shift_keys) and not self.recording:
-                self.start_recording()
+            if key in held:
+                return  # ignore auto-repeat
+            held.add(key)
+            hotkey.press(kind(key))
 
         def on_release(key):
-            pressed.discard(key)
-            if self.recording and not ((pressed & ctrl_keys) and (pressed & shift_keys)):
-                threading.Thread(target=self.stop_and_transcribe, daemon=True).start()
+            if key not in held:
+                return
+            held.discard(key)
+            hotkey.release(kind(key))
 
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
         listener.daemon = True
