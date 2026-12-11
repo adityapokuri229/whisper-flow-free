@@ -43,7 +43,7 @@ Ask these, in order. Defaults are in **bold**; recommend them if the user is uns
    | **`small.en`** | ~490 MB | ~2–3× slower than base | **recommended balance** |
    | `small` (multilingual) | ~490 MB | same as small.en | non-English/mixed speech; needs `-l auto` (see Customising) |
 5. **How do you usually talk: plain English, slang, or mixing languages (e.g. Hinglish)? Which languages?**
-   If not plain English, set a general style `whisper_prompt` (step 4).
+   If not plain English, set `whisper_prompt` to a short example of their style (step 4).
 6. **Do you want LLM clean-up?** (**No** by default; see "LLM post-processing" below before offering it.)
 7. **Start automatically on login?** (**Yes** on Linux via systemd.)
 8. Optional: different hotkey, pill position/size? (Defaults are fine for most people.)
@@ -108,7 +108,7 @@ All keys:
 | `force_local` | `false` | `true` = never call Groq (Linux only). |
 | `model_path` | `~/whisper.cpp/models/ggml-small.en.bin` | Local model (Linux only). |
 | `threads` | `8` | CPU threads for the local model. |
-| `whisper_prompt` | `""` | One general sentence describing the speaking style/languages (step 4). |
+| `whisper_prompt` | `""` | Short example of how the user talks: slang, spelling, language mix (step 4). |
 | `use_llm` / `llm_prompt` | `false` / `""` | Optional LLM post-processing (needs Groq). |
 | `hotkey_hold_ms` | `150` | How long Ctrl+Shift must be held before recording. |
 | `x`, `y`, `width`, `height`, `bar_count` | `36, 48, 88, 26, 8` | Pill position/size. |
@@ -116,24 +116,26 @@ All keys:
 
 ## Step 4: Language and style (`whisper_prompt`)
 
-Whisper copies the *style* of this hint. Use **one short, general sentence that describes how the user speaks**;
-do **not** turn it into a list of words or example phrases:
+Whisper copies the style of this hint, so write it **as a short example of how the user actually talks**:
+their slang, spelling and language mix, with normal capitalisation. Example sentences work much better than an
+abstract description: a description like "casual, slang-heavy speech…" still turned "nah" into "no" in testing,
+while the example below keeps "nah", "ngl", "gonna", "fr" and Roman-script Hinglish.
 
-- Word lists don't scale: there is always another slang word, and the hint gets long.
-- On near-silent clips Whisper repeats the hint back. The app drops a transcript that just copies the hint,
-  so if the user really says that exact phrase, it gets dropped too. A description has no phrases to collide with.
-- Write it with normal capitalisation: an all-lowercase hint makes every transcript lowercase.
-
-Recommended (casual speech that mixes languages):
+Recommended for casual Gen Z / Hinglish speech (tested):
 ```json
-"whisper_prompt": "Casual, slang-heavy speech that mixes English with Hindi, Urdu and Arabic words, written in Roman script exactly as spoken."
+"whisper_prompt": "Casual Gen Z texting, Hinglish in Roman script. Nah bro, ngl that's lowkey mid, fr. Yeah, I'm gonna dip, kal ka plan cancel ho gaya lol."
 ```
-Adapt the language list to the user. Leave it empty (`""`) for plain English. The hint adds ~20 ms to transcription.
 
-Limits to tell the user: Whisper writes the closest-sounding word it knows, so rare slang said **alone** in a
-1–2 s clip can still come out wrong; inside a full sentence it is much more reliable. For more, LLM clean-up
-(below) can fix misheard slang from context. `.en` local models only understand English, so mixed speech
-offline needs the multilingual `small` model.
+Rules:
+- Keep it under ~200 characters, and don't keep adding words to it; a few typical phrases are enough.
+- Use normal capitalisation: an all-lowercase hint makes every transcript lowercase.
+- On near-silent clips Whisper repeats the hint back. The app drops any transcript that just copies the hint, so
+  if the user really says one of the hint's phrases word for word, it is dropped too.
+- Leave it empty (`""`) for plain English. The hint adds ~20 ms to transcription.
+
+Limits to tell the user: rare slang said **alone** in a 1–2 s clip can still come out wrong; inside a full
+sentence it is much more reliable. LLM clean-up (below) can fix misheard slang from context. `.en` local models
+only understand English, so mixed speech offline needs the multilingual `small` model.
 
 ## LLM post-processing: is it needed?
 
@@ -168,8 +170,8 @@ If the LLM call fails, the original transcript is typed, so it never blocks dict
 | `ydotool failed` | `systemctl --user enable --now ydotoold`; check `YDOTOOL_SOCKET` in the service. |
 | Red dot, `HTTP 401` | Wrong Groq key. `HTTP 429` = rate limit. |
 | Red dot, `whisper-cli/model not found` | Offline with no local model: build whisper.cpp and download the model. |
-| Slang/Hindi words garbled | Set a general style `whisper_prompt`; say slang inside a sentence; offline needs the multilingual model. |
-| Hint sentence gets typed on a quick tap | Hint contains example phrases; switch to a general description (step 4). |
+| Slang/Hindi words garbled | Set `whisper_prompt` to an example of their style; say slang inside a sentence; offline needs the multilingual model. |
+| Hint sentence gets typed on a quick tap | Update the app (`./update.sh`); newer versions drop transcripts that copy the hint. |
 
 ## Customising
 
