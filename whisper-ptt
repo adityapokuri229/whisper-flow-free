@@ -3,6 +3,7 @@
 
 import math
 import os
+import re
 import select
 import shutil
 import subprocess
@@ -31,7 +32,7 @@ CFG = core.load_config(
 MODEL_PATH = os.path.expanduser(CFG["model_path"])
 SAMPLE_RATE = core.SAMPLE_RATE
 BAR_COUNT = CFG["bar_count"]
-KEY_LEFTSHIFT, KEY_ENTER = 42, 28  # Linux input keycodes for ydotool
+KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_ENTER, KEY_SPACE, KEY_U = 29, 42, 28, 57, 22  # Linux keycodes for ydotool
 
 
 class WaveformPill(Gtk.Window):
@@ -248,21 +249,33 @@ class PushToTalkApp:
         # would send the message halfway through in chat apps.
         for i, line in enumerate(text.split("\n")):
             if i:
-                subprocess.run(
-                    ["ydotool", "key", f"{KEY_LEFTSHIFT}:1", f"{KEY_ENTER}:1", f"{KEY_ENTER}:0", f"{KEY_LEFTSHIFT}:0"],
-                    capture_output=True,
-                )
-            if not line:
-                continue
-            r = subprocess.run(
-                ["ydotool", "type", "--key-delay", "2", "--key-hold", "1", "--", line],
-                capture_output=True,
-                text=True,
-            )
-            if r.returncode != 0:
-                core.log(f"ydotool failed: {r.stderr.strip()}")
-                return
+                self._keys(KEY_LEFTSHIFT, KEY_ENTER)
+            # ydotool only types ASCII (US layout); other characters such as
+            # "•" go through GNOME/IBus Unicode input: Ctrl+Shift+U, hex, Space.
+            for run in re.findall(r"[\x20-\x7e\t]+|[^\x20-\x7e\t]", line):
+                if run.isascii():
+                    r = subprocess.run(
+                        ["ydotool", "type", "--key-delay", "2", "--key-hold", "1", "--", run],
+                        capture_output=True,
+                        text=True,
+                    )
+                    if r.returncode != 0:
+                        core.log(f"ydotool failed: {r.stderr.strip()}")
+                        return
+                else:
+                    self._type_unicode(run)
         core.log(f"typed ({len(text)} chars)")
+
+    @staticmethod
+    def _keys(*codes):
+        """Press the keys in order, then release them in reverse (a chord)."""
+        seq = [f"{c}:1" for c in codes] + [f"{c}:0" for c in reversed(codes)]
+        subprocess.run(["ydotool", "key", *seq], capture_output=True)
+
+    def _type_unicode(self, ch: str):
+        self._keys(KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_U)
+        subprocess.run(["ydotool", "type", "--key-delay", "2", "--key-hold", "1", f"{ord(ch):x}"], capture_output=True)
+        self._keys(KEY_SPACE)
 
     def watch_keys(self):
         devices = [evdev.InputDevice(p) for p in evdev.list_devices()]

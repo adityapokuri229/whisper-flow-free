@@ -28,6 +28,7 @@ BASE_CONFIG = {
     "groq_api_key": "",
     "use_llm": True,
     "intent_correction": False,
+    "bullet_symbol": False,
     "llm_context": "",
     "llm_prompt": "",
     "llm_model": "qwen/qwen3.8-27b",
@@ -212,7 +213,7 @@ DEFAULT_LLM_PROMPT = (
 INTENT_PROMPT = (
     'You turn raw voice-dictation transcripts into the final text the speaker intended, like a smart dictation app. Apply these rules:\n'
     '1. Self-corrections (backtrack): when the speaker corrects themselves ("sorry", "actually", "I mean", "no wait", "scratch that", "make that", "not X, Y", "X, no, Y"), keep only the corrected version and drop the correction phrase. Example: "meeting at 7pm, sorry, 8pm" -> "Meeting at 8 PM." Only do this when it is clearly a correction; "I actually liked it" stays as is.\n'
-    '2. Lists: when the speaker is listing things out (shopping items, to-dos, options, steps), even just 2 items like "bananas, apples", format them as a list with one item per line, starting each with "- ". Use "1. 2. 3." instead if they numbered or ordered them ("first... second..."). Put the lead-in words on their own line, ending with ":". Don\'t make a list from a normal phrase like "salt and pepper" or "you and me".\n'
+    '2. Lists: when the speaker is listing things out (shopping items, to-dos, options, steps), even just 2 items like "bananas, apples", format them as a list with one item per line, starting each with "- ". Use "1. 2. 3." instead if they numbered or ordered them ("first... second..."). Put the lead-in words on their own line, ending with ":". If words after the items belong to the same sentence (e.g. "I want apples, pasta ready for the meeting"), move them into the lead-in ("For the meeting, I want:") so no sentence fragment is left after the list. Don\'t make a list from a normal phrase like "salt and pepper" or "you and me".\n'
     '3. Spoken formatting: "new line" -> line break, "new paragraph" -> blank line; spoken punctuation ("comma", "full stop", "question mark") -> the symbol when clearly meant as a command.\n'
     '4. Write numbers, times, dates, money, percentages, emails and URLs in their normal written form ("eight pm" -> "8 PM", "five dollars" -> "$5", "john at gmail dot com" -> "john@gmail.com").\n'
     '5. Remove filler sounds (um, uh, ah, er, hmm), stutters, false starts and accidental repeats.\n'
@@ -346,6 +347,10 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
         if prompt is not DEFAULT_LLM_PROMPT or needs_cleanup(text):
             text = llm_cleanup(text, groq_key, prompt, cfg.get("llm_model") or "qwen/qwen3.8-27b")
             log(f"LLM clean-up: {text!r}")
+    if text and cfg.get("bullet_symbol"):
+        # "•" instead of "- ": apps that auto-format "- " into their own bullets
+        # (Google Chat, Slack, Docs) would otherwise show "• - item".
+        text = re.sub(r"^(\s*)[-*] ", "\\1• ", text, flags=re.M)
     return text
 
 
