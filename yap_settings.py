@@ -42,8 +42,8 @@ def page_html():
 class Api:
     """Called from the page's JavaScript."""
 
-    def __init__(self, cfg, offline_option, close):
-        self.cfg, self.offline_option, self._close = cfg, offline_option, close
+    def __init__(self, cfg, offline_option, close, show=lambda: None):
+        self.cfg, self.offline_option, self._close, self._show = cfg, offline_option, close, show
         self.saved = False
 
     def state(self):
@@ -86,6 +86,10 @@ class Api:
         if url.startswith("https://"):
             webbrowser.open(url)
 
+    def ready(self):
+        """The page has drawn the user's settings: now show the window (no empty flash)."""
+        self._show()
+
     def close(self):
         self._close()
 
@@ -124,7 +128,17 @@ def _run_gtk(html, make_api):
     win.set_position(Gtk.WindowPosition.CENTER)
     if os.path.exists(_icon()):
         win.set_icon_from_file(_icon())
-    api = make_api(lambda: GLib.idle_add(win.destroy))
+    shown = []
+
+    def show():
+        if not shown:
+            shown.append(1)
+            win.show_all()
+            win.present()
+        return False
+
+    api = make_api(lambda: GLib.idle_add(win.destroy), lambda: GLib.idle_add(show))
+    GLib.timeout_add(4000, show)  # never stay invisible if the page fails to report in
 
     ucm = WebKit2.UserContentManager()
     view = WebKit2.WebView.new_with_user_content_manager(ucm)
@@ -159,7 +173,8 @@ def _run_gtk(html, make_api):
     view.load_html(html, "file:///")
     win.add(view)
     win.connect("destroy", Gtk.main_quit)
-    win.show_all()
+    view.show()
+    win.realize()  # build the window off-screen; show() maps it once the page is ready
     Gtk.main()
     return api
 
@@ -168,7 +183,7 @@ def _run_webview(html, make_api):
     import webview
 
     holder = {}
-    api = make_api(lambda: holder["w"].destroy())
+    api = make_api(lambda: holder["w"].destroy(), lambda: holder["w"].show())
     width, height = SIZE
     try:
         screen = webview.screens[0]
@@ -176,7 +191,8 @@ def _run_webview(html, make_api):
     except Exception:  # noqa: BLE001 (screen info unavailable: keep the default size)
         pass
     holder["w"] = webview.create_window("yap", html=html, js_api=api, width=width, height=height,
-                                        min_size=(380, 420), background_color="#08090a")
+                                        min_size=(380, 420), background_color="#08090a",
+                                        hidden=True)
     webview.start()
     return api
 
@@ -188,8 +204,8 @@ def run_settings(cfg=None, offline_option=None):
         offline_option = sys.platform.startswith("linux") and bool(shutil.which("whisper-cli"))
     html = page_html()
 
-    def make_api(close):
-        return Api(cfg, offline_option, close)
+    def make_api(close, show=lambda: None):
+        return Api(cfg, offline_option, close, show)
 
     runner = _run_gtk if sys.platform.startswith("linux") else _run_webview
     return runner(html, make_api).saved

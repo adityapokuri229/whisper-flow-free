@@ -31,8 +31,8 @@ html { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .55) transpar
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .55); border-radius: 2px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .85); }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-.rise { animation: rise .32s cubic-bezier(.16, 1, .3, 1) both; }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+main { animation: in .22s ease-out both; }
+@keyframes in { from { opacity: 0; } to { opacity: 1; } }
 
 header { margin-bottom: 4px; }
 h1 { font-size: 26px; font-weight: 600; letter-spacing: -.04em; line-height: 1; }
@@ -86,7 +86,7 @@ footer { display: flex; align-items: center; justify-content: space-between; mar
 </style>
 </head>
 <body>
-<main class="rise">
+<main>
   <header>
     <h1>yap</h1>
     <div class="sub">Hold Ctrl+Shift, talk, let go.</div>
@@ -224,6 +224,7 @@ async function init() {
   if (s.offline_option) $("#engine-sec").classList.remove("hidden");
   pick("mode", s.mode); pick("style", s.style); pick("clean", s.clean); pick("update", s.update ? "on" : "off");
   if (!s.key && s.mode !== "offline") $("#key").focus();
+  call("ready");  // values are filled in: the window can appear
 }
 if (window.pywebview) init(); else window.addEventListener("pywebviewready", init);
 window.__start = init;  // called by the Linux host once the page has loaded

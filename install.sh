@@ -84,6 +84,7 @@ Terminal=false
 Categories=Utility;Accessibility;
 Keywords=dictation;voice;speech;whisper;settings;
 StartupWMClass=yap
+StartupNotify=true
 DESK
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 
