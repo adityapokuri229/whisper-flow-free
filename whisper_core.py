@@ -15,7 +15,7 @@ import wave
 
 import numpy as np
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 CONFIG_PATH = os.path.expanduser("~/.config/yap/config.json")
 OLD_CONFIG_PATH = os.path.expanduser("~/.config/whisper-ptt/config.json")  # before the rename
