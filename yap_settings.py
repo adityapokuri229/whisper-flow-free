@@ -98,13 +98,15 @@ def _run_gtk(html, make_api):
     import gi
 
     gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")  # else Gdk 4 may load first and clash with GTK 3
     for v in ("4.1", "4.0"):
         try:
             gi.require_version("WebKit2", v)
             break
         except ValueError:
             continue
-    from gi.repository import Gdk, GLib, Gtk, WebKit2
+    from gi.repository import Gtk  # noqa: I001 (GTK 3 first)
+    from gi.repository import Gdk, GLib, WebKit2
 
     GLib.set_prgname("yap")  # matches StartupWMClass in yap.desktop, so the menu icon is used
     win = Gtk.Window(title="yap")
@@ -121,8 +123,14 @@ def _run_gtk(html, make_api):
     settings.set_enable_developer_extras(False)
     view.connect("context-menu", lambda *_: True)  # no "Reload / Inspect" menu
 
+    def js(code):
+        if hasattr(view, "evaluate_javascript"):  # WebKitGTK 2.40+
+            view.evaluate_javascript(code, -1, None, None, None, None, None)
+        else:
+            view.run_javascript(code, None, None, None)
+
     def reply(call_id, value):
-        view.run_javascript(f"window.__reply({call_id}, {json.dumps(value)})", None, None, None)
+        js(f"window.__reply({call_id}, {json.dumps(value)})")
         return False
 
     def on_message(_ucm, result):
@@ -137,8 +145,7 @@ def _run_gtk(html, make_api):
 
     ucm.connect("script-message-received::yap", on_message)
     ucm.register_script_message_handler("yap")
-    view.connect("load-changed", lambda v, ev: ev == WebKit2.LoadEvent.FINISHED
-                 and v.run_javascript("window.__start()", None, None, None))
+    view.connect("load-changed", lambda _v, ev: ev == WebKit2.LoadEvent.FINISHED and js("window.__start()"))
     view.load_html(html, "file:///")
     win.add(view)
     win.connect("destroy", Gtk.main_quit)
