@@ -50,6 +50,8 @@ MIN_DURATION_S = 0.25
 TAIL_S = 0.3  # keep recording this long after the hotkey is released
 PAD_S = 0.5  # silence appended before transcription; Whisper drops words at an abrupt end
 SILENCE_RMS = 300
+FRAME_BYTES = 640  # 20 ms at 16 kHz mono s16
+MIN_SPEECH_S = 0.2  # sustained sound needed; a mic-wake click or key tap lasts only a few frames
 HALLUCINATIONS = {"thank you", "thank you very much", "thanks for watching", "you"}
 
 
@@ -355,9 +357,43 @@ def llm_cleanup(text: str, key: str, prompt: str, model: str = "qwen/qwen3.8-27b
     return cleaned or text
 
 
+def frame_levels(pcm: bytes) -> np.ndarray:
+    """RMS of each 20 ms frame."""
+    n = len(pcm) // FRAME_BYTES
+    if n == 0:
+        return np.zeros(0, dtype=np.float32)
+    x = np.frombuffer(pcm[: n * FRAME_BYTES], dtype=np.int16).astype(np.float32).reshape(n, -1)
+    return np.sqrt((x**2).mean(axis=1))
+
+
+def _speech_threshold(levels: np.ndarray) -> float:
+    floor = float(np.percentile(levels, 20)) if levels.size else 0.0
+    return max(SILENCE_RMS, min(4 * floor, 1200))  # capped, so non-stop loud speech still counts
+
+
+def speech_seconds(pcm: bytes) -> float:
+    levels = frame_levels(pcm)
+    return float((levels > _speech_threshold(levels)).sum()) * FRAME_BYTES / BYTES_PER_SEC
+
+
+def strip_leading_click(pcm: bytes) -> bytes:
+    """Remove a short burst at the very start (the mic waking up from idle) if quiet follows it."""
+    levels = frame_levels(pcm)
+    if levels.size < 20:
+        return pcm
+    loud = levels > _speech_threshold(levels)
+    head = np.flatnonzero(loud[:15])  # first 300 ms
+    if head.size == 0:
+        return pcm
+    end = head[-1] + 1
+    if head.size <= 6 and not loud[end:end + 5].any():  # burst of <=120 ms, then >=100 ms of quiet
+        return pcm[end * FRAME_BYTES:]
+    return pcm
+
+
 def should_transcribe(pcm: bytes) -> bool:
-    """Reject accidental taps and silence (prevents Whisper hallucinations)."""
-    return len(pcm) >= BYTES_PER_SEC * MIN_DURATION_S and rms(pcm) >= SILENCE_RMS
+    """Reject accidental taps, clicks and silence (prevents Whisper hallucinations)."""
+    return len(pcm) >= BYTES_PER_SEC * MIN_DURATION_S and speech_seconds(pcm) >= MIN_SPEECH_S
 
 
 def _words(s: str) -> list:
@@ -403,9 +439,10 @@ def transcribe(pcm: bytes, cfg: dict, local_fallback=None) -> str:
 
     Raises TranscriptionError when no backend is configured or a request fails.
     """
+    pcm = strip_leading_click(pcm)
     secs = len(pcm) / BYTES_PER_SEC
     if not should_transcribe(pcm):
-        log(f"skipped: {secs:.1f}s, rms {rms(pcm):.0f} (too short or silent)")
+        log(f"skipped: {secs:.1f}s, {speech_seconds(pcm):.2f}s of sound (too short or silent)")
         return ""
     wav = to_wav(pcm + b"\0\0" * int(SAMPLE_RATE * PAD_S))
     t0 = time.monotonic()

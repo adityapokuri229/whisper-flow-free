@@ -185,6 +185,7 @@ class PushToTalkApp:
         )
         chunk_bytes = 640  # 320 samples (20ms)
         chunk_idx = 0
+        prev = 0.0
         while self.capturing and self.rec_proc.poll() is None:
             data = self.rec_proc.stdout.read(chunk_bytes)
             if not data:
@@ -195,7 +196,9 @@ class PushToTalkApp:
             self.pcm_chunks.append(data)
             if chunk_idx <= 12:
                 continue  # Keep waveform flat for first 240ms
-            GLib.idle_add(self.pill.update_level, min(1.0, core.rms(data) / 1500.0))
+            level = core.rms(data)
+            shown, prev = min(level, prev), level  # a one-frame click never shows as a spike; speech lasts longer
+            GLib.idle_add(self.pill.update_level, min(1.0, shown / 1500.0))
 
     def _local_whisper(self, wav: bytes) -> str:
         if not shutil.which("whisper-cli") or not os.path.exists(MODEL_PATH):
@@ -219,10 +222,10 @@ class PushToTalkApp:
                 return
             self.recording = False
 
-        # Keep capturing briefly after release so the last word isn't clipped.
+        # Hide the pill right away, but keep capturing briefly so the last word isn't clipped.
+        GLib.idle_add(self.pill.hide)
         time.sleep(core.TAIL_S)
         self.capturing = False
-        GLib.idle_add(self.pill.hide)
 
         if self.rec_proc and self.rec_proc.poll() is None:
             self.rec_proc.terminate()

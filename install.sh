@@ -114,6 +114,8 @@ After=graphical-session.target ydotoold.service
 Environment=GDK_BACKEND=x11
 Environment=YDOTOOL_SOCKET=%t/.ydotool_socket
 ExecStart=$HOME/.local/bin/yap
+# Never swap yap out (~50 MB): a swapped-out app is slow to react to the first key press after a break.
+MemorySwapMax=0
 Restart=on-failure
 RestartSec=2
 

@@ -160,10 +160,10 @@ class WhisperFlowApp:
                 return
             self.recording = False
 
-        # Keep capturing briefly after release so the last word isn't clipped.
+        # Hide the pill right away, but keep capturing briefly so the last word isn't clipped.
+        self.root.after(0, self.pill.hide)
         time.sleep(core.TAIL_S)
         self.capturing = False
-        self.root.after(0, self.pill.hide)
         if self.stream:
             self.stream.stop()
             self.stream.close()
@@ -173,7 +173,7 @@ class WhisperFlowApp:
         try:
             text = core.transcribe(pcm, CFG)
         except core.TranscriptionError as e:
-            print(f"[whisper-flow] {e}", file=sys.stderr, flush=True)
+            print(f"[yap] {e}", file=sys.stderr, flush=True)
             self.root.after(0, self.pill.flash_error)
             return
         if text:
