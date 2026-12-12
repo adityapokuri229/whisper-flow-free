@@ -145,6 +145,10 @@ def _run_gtk(html, make_api):
     view.set_background_color(Gdk.RGBA(0.031, 0.035, 0.039, 1))
     settings = view.get_settings()
     settings.set_enable_developer_extras(False)
+    try:  # GPU compositing shows blank/garbled frames while it starts up on Wayland; a form doesn't need it
+        settings.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
+    except (AttributeError, TypeError):
+        pass
     view.connect("context-menu", lambda *_: True)  # no "Reload / Inspect" menu
 
     def js(code):
