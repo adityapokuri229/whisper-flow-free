@@ -21,7 +21,8 @@ if [[ -n "$here" && -f "$here/whisper_core.py" && -d "$here/.git" ]]; then
 elif [[ -n "$here" && -f "$here/whisper_core.py" ]]; then
     if [[ "$here" != "$SRC" ]]; then
         mkdir -p "$SRC"
-        cp -f "$here"/{yap,whisper_core.py,yap_setup.py,install.sh} "$SRC"/
+        cp -rf "$here"/{yap,whisper_core.py,yap_settings.py,updater.py,install.sh,ui} "$SRC"/
+        rm -f "$SRC/yap_setup.py"  # replaced by yap_settings.py
     fi
 else
     command -v git >/dev/null || { echo "Install git first." >&2; exit 1; }
@@ -29,15 +30,27 @@ else
 fi
 cd "$SRC"
 
+have_deps() {
+    command -v ydotool >/dev/null && command -v ydotoold >/dev/null && command -v parecord >/dev/null &&
+    python3 - <<'PY' 2>/dev/null
+import gi, numpy, evdev
+gi.require_version("Gtk", "3.0")
+gi.require_version("WebKit2", "4.1")
+PY
+}
+if have_deps; then
+    say "System packages already installed"
+else
 say "Installing system packages (sudo)"
 if command -v dnf >/dev/null; then
-    sudo dnf install -y python3-gobject gtk3 python3-tkinter python3-numpy python3-evdev ydotool pulseaudio-utils
+    sudo dnf install -y python3-gobject gtk3 webkit2gtk4.1 python3-numpy python3-evdev ydotool pulseaudio-utils
 elif command -v apt-get >/dev/null; then
-    sudo apt-get install -y python3-gi gir1.2-gtk-3.0 python3-tk python3-numpy python3-evdev ydotool pulseaudio-utils
+    sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 python3-numpy python3-evdev ydotool pulseaudio-utils
 elif command -v pacman >/dev/null; then
-    sudo pacman -S --needed --noconfirm python-gobject gtk3 tk python-numpy python-evdev ydotool libpulse
+    sudo pacman -S --needed --noconfirm python-gobject gtk3 webkit2gtk-4.1 python-numpy python-evdev ydotool libpulse
 else
-    echo "Unknown distro: install PyGObject (GTK 3), tkinter, numpy, evdev, ydotool and parecord yourself." >&2
+    echo "Unknown distro: install PyGObject (GTK 3), WebKitGTK, numpy, evdev, ydotool and parecord yourself." >&2
+fi
 fi
 
 say "Allowing your user to read the keyboard and type (input group + uinput rule)"
@@ -53,8 +66,26 @@ fi
 
 say "Linking yap into ~/.local/bin"
 mkdir -p ~/.local/bin
-for f in yap whisper_core.py yap_setup.py; do ln -sf "$SRC/$f" ~/.local/bin/$f; done
+ln -sf "$SRC/yap" ~/.local/bin/yap   # yap finds its other files next to its real path
+rm -f ~/.local/bin/whisper_core.py ~/.local/bin/yap_setup.py  # older layouts
 chmod +x "$SRC/yap"
+
+say "Adding yap to the app menu"
+mkdir -p ~/.local/share/applications
+cat > ~/.local/share/applications/yap.desktop <<DESK
+[Desktop Entry]
+Type=Application
+Name=yap
+GenericName=Dictation
+Comment=Hold Ctrl+Shift, talk, let go. Opens yap's settings.
+Exec=$HOME/.local/bin/yap --setup
+Icon=$SRC/ui/icon.png
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=dictation;voice;speech;whisper;settings;
+StartupWMClass=yap
+DESK
+update-desktop-database ~/.local/share/applications 2>/dev/null || true
 
 say "Setting up autostart (systemd user services)"
 UNIT_DIR=~/.config/systemd/user
@@ -104,5 +135,5 @@ else
     systemctl --user restart ydotoold.service yap.service
     say "Done. yap is running: hold Ctrl+Shift, talk, let go."
 fi
-echo "    Settings:  yap --setup        Logs:  journalctl --user -u yap -f"
+echo "    Settings:  open yap from the app menu (or yap --setup)        Logs:  journalctl --user -u yap -f"
 echo "    Offline fallback (optional): see https://github.com/adityapokuri229/yap/blob/main/docs/INSTALL.md#offline-mode"

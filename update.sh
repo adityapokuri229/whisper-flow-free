@@ -4,7 +4,8 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p ~/.local/bin
-for f in yap whisper_core.py yap_setup.py; do ln -sf "$PWD/$f" ~/.local/bin/$f; done
+ln -sf "$PWD/yap" ~/.local/bin/yap
+rm -f ~/.local/bin/whisper_core.py ~/.local/bin/yap_setup.py
 if systemctl --user -q is-enabled yap.service 2>/dev/null; then
     systemctl --user restart yap.service
     echo "yap updated and restarted."

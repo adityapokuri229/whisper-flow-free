@@ -11,7 +11,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install numpy
       - name: Compile
-        run: python -m py_compile whisper_core.py yap.py yap_setup.py && python -m py_compile yap
+        run: python -m py_compile whisper_core.py yap.py yap_settings.py updater.py && python -m py_compile yap
       - name: Shell syntax
         run: bash -n install.sh && sh -n update.sh
       - name: Core self-test

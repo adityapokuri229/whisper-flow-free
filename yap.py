@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """yap — hold Ctrl+Shift, talk, release: your words are typed wherever you are."""
 
+import os
+import subprocess
 import sys
 import threading
 import time
@@ -120,6 +122,7 @@ class WhisperFlowApp:
         self.held = set()
 
     def start_recording(self):
+        core.reload_config(CFG)  # cheap: one stat() call
         with self.lock:
             if self.recording or self.capturing:
                 return  # still finishing the previous recording
@@ -227,15 +230,47 @@ class WhisperFlowApp:
         listener.start()
 
 
+def settings_cmd():
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--setup"]
+    return [sys.executable, os.path.abspath(__file__), "--setup"]
+
+
+def add_start_menu_shortcut():
+    """Windows: put yap in the Start menu, so typing "yap" there opens it (and its settings)."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return
+    link = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs\yap.lnk")
+    if os.path.exists(link):
+        return
+    ps = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{link}');"
+          f"$s.TargetPath='{sys.executable}';$s.Description='yap dictation';$s.Save()")
+    subprocess.run(["powershell", "-NoProfile", "-Command", ps], creationflags=0x08000000, check=False)
+
+
 if __name__ == "__main__":
     if "--version" in sys.argv:
         sys.exit(print(f"yap {core.__version__}"))
-    if "--setup" in sys.argv or core.needs_setup(CFG):
-        import yap_setup
+    if "--setup" in sys.argv:
+        import yap_settings
 
-        if not yap_setup.run_setup(CFG) and core.needs_setup(CFG):
-            sys.exit("yap needs a Groq API key. Run again to open setup.")
+        sys.exit(0 if yap_settings.run_settings(CFG) else 1)
+    if not core.single_instance():
+        # yap is already running (e.g. opened again from the Start menu or Launchpad): show settings.
+        subprocess.run(settings_cmd())
+        sys.exit(0)
+    if core.needs_setup(CFG):
+        subprocess.run(settings_cmd())  # separate process: the web view and Tk each want the main thread
+        CFG.update(core.load_config())
+        if core.needs_setup(CFG):
+            sys.exit("yap needs a Groq API key. Open yap again to finish setup.")
+    add_start_menu_shortcut()
     root = tk.Tk()
+    if sys.platform == "darwin":  # clicking the app again in the Dock/Launchpad opens settings
+        root.createcommand("::tk::mac::ReopenApplication", lambda *_: subprocess.Popen(settings_cmd()))
     app = WhisperFlowApp(root)
     app.start_hotkey_listener()
+    import updater
+
+    updater.start(CFG, is_busy=lambda: app.recording or app.capturing)
     root.mainloop()

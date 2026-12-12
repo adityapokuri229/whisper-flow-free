@@ -28,7 +28,7 @@ No subscription, no account, no Electron, no clipboard. About 1,300 lines of Pyt
 ## Install
 
 You need a free Groq API key: sign in at [console.groq.com/keys](https://console.groq.com/keys) →
-**Create API Key**. The setup window asks for it on first launch.
+**Create API Key**. yap's settings window asks for it on first launch.
 
 **Linux** (GNOME Wayland/X11, recommended: native app with offline fallback)
 ```bash
@@ -39,7 +39,7 @@ Or download `yap-linux.tar.gz` from [Releases](https://github.com/adityapokuri22
 once if it tells you to.
 
 **Windows / macOS**: download from [Releases](https://github.com/adityapokuri229/yap/releases/latest), run it,
-fill in the setup window, done.
+paste your key, done.
 - Windows: `yap-windows.exe`. If SmartScreen warns, **More info → Run anyway** (the app isn't code-signed yet).
 - macOS: `yap-macos.zip`, unzip, right-click the app → **Open** the first time (it isn't notarized yet). Allow **Microphone**,
   **Accessibility** and **Input Monitoring** in System Settings → Privacy & Security.
@@ -68,7 +68,8 @@ From source, manual steps, autostart on Windows/macOS and offline mode: [docs/IN
 
 ## Settings
 
-Run `yap --setup` (Linux) or start the app with `--setup` to reopen the setup window. Everything lives in
+Search **yap** in your app menu (Start menu, Launchpad, GNOME Activities) to open settings at any time;
+changes apply on your next dictation. Everything lives in
 `~/.config/yap/config.json` (Windows: `%USERPROFILE%\.config\yap\config.json`):
 
 | Setting | What it does |
@@ -77,6 +78,7 @@ Run `yap --setup` (Linux) or start the app with `--setup` to reopen the setup wi
 | **How you talk** | A short example of your style, so Whisper keeps your slang and language mix. |
 | **What you talk about** | Helps fix misheard names and jargon ("Grok" → "Groq"). |
 | **Engine** (Linux) | Groq with local fallback, or fully offline. |
+| **Updates** | Automatic (default): new releases install themselves and yap restarts. Or off. |
 
 Every key, with defaults: [AGENTS.md → Step 3](AGENTS.md#step-3-write-the-config).
 
@@ -86,6 +88,7 @@ Every key, with defaults: [AGENTS.md → Step 3](AGENTS.md#step-3-write-the-conf
   goes to Groq again for clean-up. Nothing else leaves your machine. No analytics, no telemetry, no account.
 - **Fully offline (Linux):** pick it in setup. Audio never leaves your computer.
 - Your API key is stored only in your local config file (readable only by you).
+- Once a day yap asks GitHub whether there's a new release. Turn it off under **Updates**.
 
 ## FAQ
 
@@ -111,7 +114,8 @@ Bugs and ideas welcome: [open an issue](https://github.com/adityapokuri229/yap/i
 | `whisper_core.py` | Shared pipeline: config, silence gate, Groq, offline fallback, LLM clean-up, hotkey timing |
 | `yap` | Linux app: evdev hotkey, GTK pill, `parecord`, `ydotool` typing, local `whisper-cli` |
 | `yap.py` | Windows/macOS app: pynput hotkey and typing, Tk pill, sounddevice |
-| `yap_setup.py` | The setup window (tkinter) |
+| `yap_settings.py`, `ui/` | The settings window (system web view, no bundled browser) |
+| `updater.py` | Daily auto-update from GitHub releases, checksum-verified |
 
 ## License
 

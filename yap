@@ -155,6 +155,7 @@ class PushToTalkApp:
         self.mods_down = set()
 
     def start_recording(self):
+        core.reload_config(CFG)  # cheap: one stat() call
         with self.lock:
             if self.recording or self.capturing:
                 return  # still finishing the previous recording
@@ -358,18 +359,25 @@ class PushToTalkApp:
             core.log(f"hotkey listener crashed: {e!r}; exiting so systemd restarts it")
             os._exit(1)
 
-def maybe_setup():
-    """Open the setup window on first run, or when asked with --setup."""
-    if "--setup" not in sys.argv and not core.needs_setup(CFG):
-        return
-    script = os.path.join(os.path.dirname(os.path.realpath(__file__)), "yap_setup.py")
+def open_settings(wait=True):
+    script = os.path.join(os.path.dirname(os.path.realpath(__file__)), "yap_settings.py")
     try:
-        subprocess.run([sys.executable, script, "--native"], check=False)
+        (subprocess.run if wait else subprocess.Popen)([sys.executable, script, "--native"])
     except OSError as e:
-        core.log(f"setup window failed: {e}")
-    CFG.update(core.load_config())
+        core.log(f"settings window failed: {e}")
+
+
+def maybe_setup():
+    """`yap --setup`, or launching yap while it already runs, only opens the settings window;
+    the running app picks up the saved settings before the next dictation."""
+    if "--setup" in sys.argv or not core.single_instance():
+        open_settings()
+        sys.exit(0)
     if core.needs_setup(CFG):
-        core.log(f"No Groq key yet: run `yap --setup` or edit {core.CONFIG_PATH}")
+        open_settings()
+        CFG.update(core.load_config())
+        if core.needs_setup(CFG):
+            core.log(f"No Groq key yet: run `yap --setup` or edit {core.CONFIG_PATH}")
 
 
 if __name__ == "__main__":
@@ -378,4 +386,7 @@ if __name__ == "__main__":
     maybe_setup()
     app = PushToTalkApp()
     threading.Thread(target=app.watch_keys_forever, daemon=True).start()
+    import updater  # noqa: E402
+
+    updater.start(CFG, is_busy=lambda: app.recording or app.capturing)
     Gtk.main()

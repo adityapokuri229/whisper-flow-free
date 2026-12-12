@@ -1,3 +1,4 @@
 pynput>=1.7,<2
 sounddevice>=0.4,<1
 numpy>=1.24
+pywebview>=5; sys_platform != "linux"

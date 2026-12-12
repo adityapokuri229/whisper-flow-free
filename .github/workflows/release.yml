@@ -17,7 +17,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -r requirements.txt pyinstaller
       - name: Build
-        run: pyinstaller --onefile --noconsole --name yap-windows --collect-submodules pynput yap.py
+        run: pyinstaller --onefile --noconsole --name yap-windows --icon ui/icon.ico --add-data "ui;ui" --hidden-import yap_settings --collect-submodules pynput --collect-submodules webview yap.py
       - name: Smoke test
         run: dist\yap-windows.exe --version
         shell: cmd
@@ -33,7 +33,7 @@ jobs:
       - run: pip install -r requirements.txt pyinstaller
       - name: Build
         run: |
-          pyinstaller --windowed --name yap --osx-bundle-identifier io.github.yap --collect-submodules pynput yap.py
+          pyinstaller --windowed --name yap --icon ui/icon.icns --add-data "ui:ui" --hidden-import yap_settings --osx-bundle-identifier io.github.yap --collect-submodules pynput --collect-submodules webview yap.py
           plutil -insert NSMicrophoneUsageDescription -string "yap records your voice while you hold Ctrl+Shift." dist/yap.app/Contents/Info.plist
           codesign --force --deep -s - dist/yap.app
           ditto -c -k --keepParent dist/yap.app yap-macos.zip
@@ -49,7 +49,7 @@ jobs:
       - name: Tarball
         run: |
           mkdir yap-linux
-          cp yap whisper_core.py yap_setup.py install.sh LICENSE README.md yap-linux/
+          cp -r yap whisper_core.py yap_settings.py updater.py install.sh ui LICENSE README.md yap-linux/
           chmod +x yap-linux/yap yap-linux/install.sh
           tar -czf yap-linux.tar.gz yap-linux
       - uses: actions/upload-artifact@v4
@@ -62,12 +62,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { merge-multiple: true }
+      - name: Checksums (the in-app updater verifies these)
+        run: sha256sum yap-windows.exe yap-macos.zip yap-linux.tar.gz > checksums.txt
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             yap-windows.exe
             yap-macos.zip
             yap-linux.tar.gz
+            checksums.txt
           generate_release_notes: true
           body: |
             **Linux:** `curl -fsSL https://raw.githubusercontent.com/adityapokuri229/yap/main/install.sh | bash`

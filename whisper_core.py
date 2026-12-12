@@ -37,6 +37,7 @@ BASE_CONFIG = {
     "hotkey_hold_ms": 150,
     "force_local": False,
     "whisper_prompt": "",
+    "auto_update": True,
 }
 
 # Tested whisper_prompt for casual Gen Z / Hinglish speech (see AGENTS.md, step 4).
@@ -79,15 +80,67 @@ def needs_setup(cfg: dict) -> bool:
     return not cfg.get("groq_api_key") and not cfg.get("force_local")
 
 
+_config_mtime = 0.0
+_instance_lock = None
+
+
+def _mtime() -> float:
+    try:
+        return os.path.getmtime(CONFIG_PATH)
+    except OSError:
+        return 0.0
+
+
+def reload_config(cfg: dict) -> bool:
+    """Pick up changes saved by the settings window (call before each dictation)."""
+    global _config_mtime
+    m = _mtime()
+    if not m or m == _config_mtime:
+        return False
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            cfg.update(json.load(f))
+    except (OSError, ValueError) as e:
+        log(f"config reload failed: {e}")
+        return False
+    _config_mtime = m
+    log("settings reloaded")
+    return True
+
+
+def single_instance(port: int = 47219) -> bool:
+    """True for the first yap process; later launches should just open the settings window."""
+    global _instance_lock
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind(("127.0.0.1", port))
+        s.listen(1)
+    except OSError:
+        s.close()
+        return False
+    _instance_lock = s
+    return True
+
+
+def release_instance():
+    global _instance_lock
+    if _instance_lock is not None:
+        _instance_lock.close()
+        _instance_lock = None
+
+
 def load_config(extra_defaults=None):
     defaults = {**BASE_CONFIG, **(extra_defaults or {})}
     if not os.path.exists(CONFIG_PATH) and os.path.exists(OLD_CONFIG_PATH):
         with open(OLD_CONFIG_PATH, "r", encoding="utf-8") as f:
             save_config({**defaults, **json.load(f)})  # migrate from whisper-ptt
+    global _config_mtime
     if os.path.exists(CONFIG_PATH):
+        _config_mtime = _mtime()
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             return {**defaults, **json.load(f)}
     save_config(defaults)
+    _config_mtime = _mtime()
     return dict(defaults)
 
 
@@ -109,7 +162,7 @@ def to_wav(pcm: bytes) -> bytes:
 
 
 def log(msg: str):
-    print(f"[whisper] {msg}", file=sys.stderr, flush=True)
+    print(f"[yap] {msg}", file=sys.stderr, flush=True)
 
 
 def _resolve(host: str, limit_s: float) -> bool:

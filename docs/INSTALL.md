@@ -5,23 +5,23 @@ The quick way is in the [README](../README.md#install). This page has every manu
 You need a free Groq API key for everything except fully-offline Linux:
 1. Sign in at https://console.groq.com (Google, GitHub or email). No credit card.
 2. **API Keys** (https://console.groq.com/keys) → **Create API Key** → name it `yap` → **Submit**.
-3. Copy it now (starts with `gsk_`); Groq shows it once. Paste it into yap's setup window.
+3. Copy it now (starts with `gsk_`); Groq shows it once. Paste it into yap's settings window.
 
 Keep it private. If it leaks, delete it on the API Keys page and make a new one.
 
 ## Linux (native app, recommended)
 
-Uses `evdev` (hotkey), `parecord` (mic), GTK 3 (pill), `ydotool` (typing) and tkinter (setup window).
+Uses `evdev` (hotkey), `parecord` (mic), GTK 3 (pill), `ydotool` (typing) and the system WebKitGTK (settings window).
 Works on GNOME Wayland and X11. `install.sh` does all of this; manual steps:
 
 1. Packages:
    ```bash
    # Fedora
-   sudo dnf install -y python3-gobject gtk3 python3-tkinter python3-numpy python3-evdev ydotool pulseaudio-utils
+   sudo dnf install -y python3-gobject gtk3 webkit2gtk4.1 python3-numpy python3-evdev ydotool pulseaudio-utils
    # Debian / Ubuntu
-   sudo apt install -y python3-gi gir1.2-gtk-3.0 python3-tk python3-numpy python3-evdev ydotool pulseaudio-utils
+   sudo apt install -y python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 python3-numpy python3-evdev ydotool pulseaudio-utils
    # Arch
-   sudo pacman -S --needed python-gobject gtk3 tk python-numpy python-evdev ydotool libpulse
+   sudo pacman -S --needed python-gobject gtk3 webkit2gtk-4.1 python-numpy python-evdev ydotool libpulse
    ```
    yap needs **ydotool 1.0 or newer** (`ydotool type --key-delay`). Older Ubuntu releases ship 0.1.x: build a
    newer one from https://github.com/ReimuNotMoe/ydotool if typing fails.
@@ -39,7 +39,8 @@ Works on GNOME Wayland and X11. `install.sh` does all of this; manual steps:
    ```
    `install.sh` also writes `~/.config/systemd/user/yap.service` and `ydotoold.service` and enables them.
 4. Check: `systemctl --user status yap`, logs with `journalctl --user -u yap -f`.
-   Settings window: `yap --setup`. Update: `git pull && ./update.sh`.
+   Settings: search **yap** in the app menu (or run `yap --setup`). Updates install themselves; in a git
+   checkout use `git pull && ./update.sh`.
 
 ### Offline mode
 
@@ -97,6 +98,6 @@ Allow the app (or your Terminal) in **System Settings → Privacy & Security** u
 
 ```bash
 systemctl --user disable --now yap ydotoold
-rm -f ~/.config/systemd/user/{yap,ydotoold}.service ~/.local/bin/{yap,whisper_core.py,yap_setup.py}
+rm -f ~/.config/systemd/user/{yap,ydotoold}.service ~/.local/bin/yap ~/.local/share/applications/yap.desktop
 rm -rf ~/.local/share/yap ~/.config/yap
 ```
