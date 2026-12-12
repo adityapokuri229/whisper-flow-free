@@ -25,7 +25,7 @@ STYLES = {
     "hinglish": core.HINGLISH_HINT,
 }
 CLEANUP = {"smart": (True, True), "light": (True, False), "off": (False, False)}
-SIZE = (520, 800)
+SIZE = (500, 760)
 
 
 def _font(name):
@@ -110,7 +110,16 @@ def _run_gtk(html, make_api):
 
     GLib.set_prgname("yap")  # matches StartupWMClass in yap.desktop, so the menu icon is used
     win = Gtk.Window(title="yap")
-    win.set_default_size(*SIZE)
+    # Stay well below the screen size: GNOME maximizes windows that nearly fill it. The page scrolls.
+    width, height = SIZE
+    display = Gdk.Display.get_default()
+    monitor = display.get_primary_monitor() or display.get_monitor(0) if display else None
+    if monitor:
+        area = monitor.get_workarea()
+        height = min(height, int(area.height * 0.8))
+        width = min(width, int(area.width * 0.8))
+    win.set_default_size(width, height)
+    win.set_size_request(380, 420)
     win.set_position(Gtk.WindowPosition.CENTER)
     if os.path.exists(_icon()):
         win.set_icon_from_file(_icon())
@@ -159,8 +168,14 @@ def _run_webview(html, make_api):
 
     holder = {}
     api = make_api(lambda: holder["w"].destroy())
-    holder["w"] = webview.create_window("yap", html=html, js_api=api, width=SIZE[0], height=SIZE[1],
-                                        resizable=False, background_color="#08090a")
+    width, height = SIZE
+    try:
+        screen = webview.screens[0]
+        width, height = min(width, int(screen.width * 0.8)), min(height, int(screen.height * 0.8))
+    except Exception:  # noqa: BLE001 (screen info unavailable: keep the default size)
+        pass
+    holder["w"] = webview.create_window("yap", html=html, js_api=api, width=width, height=height,
+                                        min_size=(380, 420), background_color="#08090a")
     webview.start()
     return api
 
