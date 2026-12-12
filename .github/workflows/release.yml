@@ -72,7 +72,9 @@ jobs:
           body: |
             **Linux:** `curl -fsSL https://raw.githubusercontent.com/adityapokuri229/yap/main/install.sh | bash`
             or download `yap-linux.tar.gz`, then `tar xzf yap-linux.tar.gz && ./yap-linux/install.sh`.
+
             **Windows:** download `yap-windows.exe` and run it (SmartScreen: More info → Run anyway).
+
             **macOS:** download `yap-macos.zip`, unzip, right-click yap → Open. Allow Microphone, Accessibility and Input Monitoring.
 
             You'll need a free Groq API key: https://console.groq.com/keys
