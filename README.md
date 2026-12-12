@@ -5,7 +5,7 @@
 **Hold `Ctrl+Shift`, talk, let go. Clean text appears wherever your cursor is.**
 
 Free, open-source, Wispr Flow-style dictation for Linux, Windows and macOS.<br>
-No subscription, no account, no Electron, no clipboard. About 1,300 lines of Python.
+No subscription, no account, no Electron, no clipboard. About 1,800 lines of Python and HTML.
 
 <img src="assets/demo.svg" alt="yap demo: a rambling spoken sentence turns into a clean numbered list" width="760">
 
@@ -17,6 +17,7 @@ No subscription, no account, no Electron, no clipboard. About 1,300 lines of Pyt
 
 - **It types what you meant, not what you said.** "Meet at 7, sorry 8" becomes "Meet at 8 PM". Spoken lists become
   numbered lists, "new line" makes a new line, um and uh disappear, misheard names get fixed.
+- **A real app.** It sits in your app menu, has a clean settings window and updates itself.
 - **Fast.** Groq's `whisper-large-v3-turbo` plus a quick clean-up: text lands in about a second.
 - **Tiny.** No Electron, no background browser. The Linux app idles at about 50 MB of RAM and ~0% CPU.
 - **Works where others don't.** Real keystrokes, so it works in any app, including GNOME on Wayland. Your clipboard
@@ -35,7 +36,7 @@ You need a free Groq API key: sign in at [console.groq.com/keys](https://console
 curl -fsSL https://raw.githubusercontent.com/adityapokuri229/yap/main/install.sh | bash
 ```
 Or download `yap-linux.tar.gz` from [Releases](https://github.com/adityapokuri229/yap/releases/latest) and run
-`tar xzf yap-linux.tar.gz && ./yap-linux/install.sh`. Either way it installs the packages (asks for your sudo password), sets up autostart, and opens setup. Log out and back in
+`tar xzf yap-linux.tar.gz && ./yap-linux/install.sh`. Either way it installs the packages (asks for your sudo password), adds yap to your app menu, sets up autostart and opens settings. Log out and back in
 once if it tells you to.
 
 **Windows / macOS**: download from [Releases](https://github.com/adityapokuri229/yap/releases/latest), run it,
@@ -68,6 +69,8 @@ From source, manual steps, autostart on Windows/macOS and offline mode: [docs/IN
 
 ## Settings
 
+<img src="assets/settings.png" alt="yap settings window" width="340" align="right">
+
 Search **yap** in your app menu (Start menu, Launchpad, GNOME Activities) to open settings at any time;
 changes apply on your next dictation. Everything lives in
 `~/.config/yap/config.json` (Windows: `%USERPROFILE%\.config\yap\config.json`):
@@ -82,11 +85,13 @@ changes apply on your next dictation. Everything lives in
 
 Every key, with defaults: [AGENTS.md → Step 3](AGENTS.md#step-3-write-the-config).
 
+<br clear="right">
+
 ## Privacy
 
 - **Online (default):** your audio goes to [Groq](https://groq.com/privacy-policy/) for transcription, and the text
   goes to Groq again for clean-up. Nothing else leaves your machine. No analytics, no telemetry, no account.
-- **Fully offline (Linux):** pick it in setup. Audio never leaves your computer.
+- **Fully offline (Linux):** pick it in settings. Audio never leaves your computer.
 - Your API key is stored only in your local config file (readable only by you).
 - Once a day yap asks GitHub whether there's a new release. Turn it off under **Updates**.
 
@@ -98,8 +103,8 @@ minute; if you go over, the raw text is typed instead).
 **Does it work on Wayland?** Yes, that's what the native Linux app is for: it reads keys with `evdev` and types
 with `ydotool`, so it works in every app on GNOME Wayland.
 
-**Hindi, Hinglish, other languages?** Groq Whisper is multilingual. Pick "Hinglish + Gen Z" or write your own style
-example in setup. The offline `.en` models are English only.
+**Hindi, Hinglish, other languages?** Groq Whisper is multilingual. Pick **Hinglish** or write your own style
+example under **How you talk** in settings. The offline `.en` models are English only.
 
 **How is this different from Wispr Flow / OpenWhispr?** Same idea, much smaller: no Electron, no account, no
 clipboard pasting, free.

@@ -64,7 +64,8 @@ Set another model with `"model_path"` in the config.
 ## Windows
 
 **Binary:** download `yap-windows.exe` from [Releases](https://github.com/adityapokuri229/yap/releases/latest)
-and run it. SmartScreen: **More info → Run anyway**.
+and run it. SmartScreen: **More info → Run anyway**. On first run yap adds itself to the Start menu;
+opening it from there while it's running shows its settings.
 
 **From source:** install Python 3.10+ from python.org (tick **Add python.exe to PATH**), then:
 ```powershell
@@ -79,7 +80,8 @@ pythonw yap.py
 ## macOS
 
 **Binary:** download `yap-macos.zip` from [Releases](https://github.com/adityapokuri229/yap/releases/latest),
-unzip, move the app to Applications, right-click → **Open** the first time.
+unzip, move the app to Applications, right-click → **Open** the first time. It then shows up in Launchpad
+and Spotlight; opening it again while it's running shows its settings.
 
 **From source:**
 ```bash
