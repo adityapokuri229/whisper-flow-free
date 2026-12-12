@@ -35,12 +35,16 @@ You need a free Groq API key: sign in at [console.groq.com/keys](https://console
 ```bash
 curl -fsSL https://raw.githubusercontent.com/adityapokuri229/yap/main/install.sh | bash
 ```
-Or download `yap-linux.tar.gz` from [Releases](https://github.com/adityapokuri229/yap/releases/latest) and run
-`tar xzf yap-linux.tar.gz && ./yap-linux/install.sh`. Either way it installs the packages (asks for your sudo password), adds yap to your app menu, sets up autostart and opens settings. Log out and back in
-once if it tells you to.
+Or download `yap-linux.tar.gz` from [Releases](https://github.com/adityapokuri229/yap/releases/latest):
+```bash
+tar xzf yap-linux.tar.gz && ./yap-linux/install.sh
+```
+Either way it installs what's needed (asks for your sudo password), adds yap to your app menu, starts it on login
+and opens settings. Log out and back in once if it tells you to.
 
-**Windows / macOS**: download from [Releases](https://github.com/adityapokuri229/yap/releases/latest), run it,
+**Windows / macOS:** download from [Releases](https://github.com/adityapokuri229/yap/releases/latest), run it,
 paste your key, done.
+
 - Windows: `yap-windows.exe`. If SmartScreen warns, **More info → Run anyway** (the app isn't code-signed yet).
 - macOS: `yap-macos.zip`, unzip, right-click the app → **Open** the first time (it isn't notarized yet). Allow **Microphone**,
   **Accessibility** and **Input Monitoring** in System Settings → Privacy & Security.
@@ -69,23 +73,23 @@ From source, manual steps, autostart on Windows/macOS and offline mode: [docs/IN
 
 ## Settings
 
-<img src="assets/settings.png" alt="yap settings window" width="340" align="right">
+Search **yap** in your app menu (Start menu, Launchpad, GNOME Activities) to open settings at any time.
+Changes apply on your next dictation.
 
-Search **yap** in your app menu (Start menu, Launchpad, GNOME Activities) to open settings at any time;
-changes apply on your next dictation. Everything lives in
-`~/.config/yap/config.json` (Windows: `%USERPROFILE%\.config\yap\config.json`):
+<p align="center">
+  <img src="assets/settings.png" alt="yap settings window" width="360">
+</p>
 
 | Setting | What it does |
 |---|---|
-| **Clean-up** | Smart (default): corrections, lists, formatting. Light: only removes um/uh. Off. |
 | **How you talk** | A short example of your style, so Whisper keeps your slang and language mix. |
+| **Clean-up** | Smart (default): corrections, lists, formatting. Light: only removes um/uh. Off. |
 | **What you talk about** | Helps fix misheard names and jargon ("Grok" → "Groq"). |
 | **Engine** (Linux) | Groq with local fallback, or fully offline. |
-| **Updates** | Automatic (default): new releases install themselves and yap restarts. Or off. |
+| **Updates** | Automatic (default): new releases install themselves. Or off. |
 
+Settings are saved in `~/.config/yap/config.json` (Windows: `%USERPROFILE%\.config\yap\config.json`).
 Every key, with defaults: [AGENTS.md → Step 3](AGENTS.md#step-3-write-the-config).
-
-<br clear="right">
 
 ## Privacy
 
