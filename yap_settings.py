@@ -108,6 +108,7 @@ def _run_gtk(html, make_api):
     from gi.repository import Gtk  # noqa: I001 (GTK 3 first)
     from gi.repository import Gdk, GLib, WebKit2
 
+    Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)  # dark title bar
     GLib.set_prgname("yap")  # matches StartupWMClass in yap.desktop, so the menu icon is used
     win = Gtk.Window(title="yap")
     # Stay well below the screen size: GNOME maximizes windows that nearly fill it. The page scrolls.
